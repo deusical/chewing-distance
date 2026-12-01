@@ -1,4 +1,5 @@
-import { Button } from './ui/Controls';
+import { Button, Field, Select } from './ui/Controls';
+import { AnchoredPopover } from './ui/Overlays';
 import { WorkspaceSplitHandle } from './WorkspaceControls';
 import React, {
   useCallback,
@@ -191,6 +192,29 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     observer.observe(workspace);
     return () => observer.disconnect();
   }, []);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarControlsRef = useRef<HTMLDivElement>(null);
+  const [preferredControlsHeight, setPreferredControlsHeight] = useState<number | null>(null);
+  const [sidebarSize, setSidebarSize] = useState({ height: 0, controls: 0 });
+  useLayoutEffect(() => {
+    const sidebar = sidebarRef.current;
+    const controls = sidebarControlsRef.current;
+    if (!sidebar || !controls) return;
+    const measure = () => {
+      if (sidebar.clientHeight === 0) return;
+      const next = { height: sidebar.clientHeight, controls: controls.offsetHeight };
+      setSidebarSize(previous => previous.height === next.height && previous.controls === next.controls ? previous : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(sidebar);
+    observer.observe(controls);
+    return () => observer.disconnect();
+  }, []);
+  // Reserve the shared divider, search header and one scrollable result row.
+  const resultsReserve = 110;
+  const maxControlsHeight = Math.max(0, sidebarSize.height - resultsReserve);
+  const minControlsHeight = Math.min(64, Math.floor(maxControlsHeight * 0.6));
   const mapHostRef = useRef<HTMLDivElement>(null);
   const directoryRef = useRef<HTMLDivElement>(null);
   const selectedRowRef = useRef<HTMLDivElement>(null);
@@ -1010,6 +1034,44 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
 
+  const advancedFilters = (
+    <AnchoredPopover open={secondaryOpen} onOpenChange={setSecondaryOpen}
+      label="More filters" className="explorer-advanced-popover"
+      trigger={<Button className="explorer-more-filters" data-active={secondaryActiveCount > 0}>
+        <SlidersHorizontal size={13} aria-hidden="true" />
+        <span>More filters{secondaryActiveCount > 0 ? ` (${secondaryActiveCount})` : ''}</span>
+        <ChevronDown size={12} aria-hidden="true" />
+      </Button>}>
+      <div className="explorer-advanced-fields">
+        <Field label="Ownership">
+          <Select value={ownershipMode} onChange={e => onChangeOwnership(e.target.value as OwnershipMode)}>
+            <option value="all">All</option>
+            <option value="indie">Not marked as chains</option>
+            <option value="chain">Chains</option>
+          </Select>
+        </Field>
+        <Field label="Data source">
+          <Select value={srcFilter} onChange={e => onChangeSrcFilter(e.target.value as SourceFilter)}>
+            <option value="all">All sources</option>
+            <option value="osm">OSM</option>
+            <option value="overture">Overture</option>
+            <option value="foursquare">Foursquare</option>
+            <option value="alltheplaces">AllThePlaces</option>
+            <option value="gov">Gov</option>
+          </Select>
+        </Field>
+        <label className="secondary-filter-check">
+          <input
+            type="checkbox"
+            checked={showCircle}
+            onChange={(e) => onChangeShowCircle(e.target.checked)}
+          />
+          <span>Show straight-line reach &amp; barriers</span>
+        </label>
+      </div>
+    </AnchoredPopover>
+  );
+
   const isFoodDomain = activeLensDesc.domain === 'food';
 
   return (
@@ -1056,8 +1118,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </button>
       </div>
 
-      <aside id="explorer-sidebar" className="explorer-sidebar">
-        <div className="sb-controls" data-filters-open={filtersOpen}>
+      <aside ref={sidebarRef} id="explorer-sidebar" className="explorer-sidebar"
+        style={{ '--explorer-results-reserve': `${resultsReserve}px`,
+          '--explorer-controls-height': preferredControlsHeight === null ? undefined : `${preferredControlsHeight}px` } as React.CSSProperties}>
+        <div ref={sidebarControlsRef} id="explorer-sidebar-controls" className="sb-controls" data-filters-open={filtersOpen}>
           {/* Switch 1: Campus Switcher Card + Inline Collection Context Badge */}
           <div className="campus-picker-card">
             <div className="campus-picker-main">
@@ -1319,6 +1383,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     <Clock size={11} style={{ flexShrink: 0 }} />
                     <span>Lunch Bell</span>
                   </button>
+                  {lunchMode && advancedFilters}
                 </div>
               </div>
 
@@ -1334,6 +1399,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     onChange={(e) => onChangeWalkMins(Number(e.target.value))}
                     aria-label="Walking budget in minutes"
                   />
+                  {advancedFilters}
                 </div>
               )}
               {lunchMode && (
@@ -1390,119 +1456,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               )}
             </div>
 
-            {/* 3. Secondary Drawer: Ownership, Provenance & Barrier Traps */}
-            <div
-              className="secondary-drawer-wrap"
-              data-open={secondaryOpen}
-            >
-              <button
-                type="button"
-                className="secondary-drawer-toggle"
-                aria-expanded={secondaryOpen}
-                data-open={secondaryOpen}
-                data-has-active={secondaryActiveCount > 0 || undefined}
-                onClick={() => setSecondaryOpen((o) => !o)}
-              >
-                <span>More filters</span>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
-                >
-                  {secondaryActiveCount > 0 && (
-                    <span className="rank-pill">+{secondaryActiveCount}</span>
-                  )}
-                  {secondaryOpen ? (
-                    <ChevronUp size={13} />
-                  ) : (
-                    <ChevronDown size={13} />
-                  )}
-                </span>
-              </button>
 
-              {secondaryOpen && (
-                <div className="secondary-drawer-body">
-                  <div className="ctrl-block">
-                    <div className="ctrl-header">
-                      <span>Ownership</span>
-                    </div>
-                    <div className="pill-row">
-                      {(
-                        [
-                          ['all', 'All'],
-                          ['indie', 'Not marked as chains'],
-                          ['chain', 'Chains'],
-                        ] as const
-                      ).map(([id, lbl]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className="chip-btn"
-                          data-active={ownershipMode === id}
-                          aria-pressed={ownershipMode === id}
-                          onClick={() => onChangeOwnership(id)}
-                        >
-                          {lbl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="ctrl-block">
-                    <div className="ctrl-header">
-                      <span>Data source</span>
-                    </div>
-                    <div className="pill-row">
-                      {(
-                        [
-                          ['all', 'All sources'],
-                          ['osm', 'OSM'],
-                          ['overture', 'Overture'],
-                          ['foursquare', 'Foursquare'],
-                          ['alltheplaces', 'AllThePlaces'],
-                          ['gov', 'Gov'],
-                        ] as const
-                      ).map(([id, lbl]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className="chip-btn"
-                          data-active={srcFilter === id}
-                          aria-pressed={srcFilter === id}
-                          onClick={() => onChangeSrcFilter(id)}
-                        >
-                          {lbl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      fontSize: 11.5,
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={showCircle}
-                      onChange={(e) => onChangeShowCircle(e.target.checked)}
-                      style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
-                    />
-                    <span>Show straight-line reach &amp; barriers</span>
-                  </label>
-                </div>
-              )}
-            </div>
           </div>
         </div>
+
+        <WorkspaceSplitHandle container={sidebarRef} value={sidebarSize.controls}
+          label="Resize walking controls and destination list" controls="explorer-sidebar-controls"
+          orientation="horizontal" unit="pixels" min={minControlsHeight} max={maxControlsHeight}
+          step={24} onChange={setPreferredControlsHeight} onReset={() => setPreferredControlsHeight(null)} />
 
         {/* Venue Directory Header */}
         <div className="dir-header">

@@ -37,7 +37,7 @@ test('route selection follows the current Explorer results and resets directory 
   // The already cached legacy food bundle cannot answer an unpublished domain.
   await page.getByRole('button', { name: 'Grocery', exact: true }).click();
   await expect(page.locator('.poi-directory [role=alert]')).toContainText('unavailable');
-  await expect(page.locator('.kpi-hero-num')).toHaveText('—');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('â€”');
   await expect(rows).toHaveCount(0);
   await page.getByRole('button', { name: 'Food & Drink', exact: true }).click();
   await expect(rows.first()).toBeVisible();
@@ -62,7 +62,7 @@ test('missing destination coverage is unavailable, not a zero count or stale res
   await rows.first().click();
   await page.getByRole('button', { name: 'Grocery', exact: true }).click();
   await expect(page.locator('.poi-directory [role=alert]')).toContainText('unavailable');
-  await expect(page.locator('.kpi-hero-num')).toHaveText('—');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('â€”');
   await expect(rows).toHaveCount(0);
   await expect(page.locator('.map-hint-pill')).toHaveText('Walking data unavailable');
   await expect(page.locator('.poi-directory').getByRole('button', { name: 'Retry' })).toBeVisible();
@@ -95,7 +95,7 @@ test('omitted zero domains retain valid Explorer and Rankings results for All ty
   await page.goto('/?view=rankings&col=universities&lens=all', { waitUntil: 'domcontentloaded' });
   const cell = (name: string) => page.locator('.rankings-table-scroll tbody tr').filter({ hasText: name }).locator('td.col-primary-metric');
   await expect(cell('Fixture Positive')).toHaveText('2');
-  await expect(cell('Fixture Missing')).toHaveText('—');
+  await expect(cell('Fixture Missing')).toHaveText('â€”');
 });
 
 test('Explorer keyboard route actions and mobile map context retain the selected destination', async ({ page }) => {
@@ -327,5 +327,109 @@ test('compact Explorer keeps filter controls and results reachable on small scre
     expect(fits).toBe(true);
     await page.getByRole('button', { name: 'Legend', exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+  }
+});
+
+
+test('Explorer splitters follow the pointer in both directions and advanced filters do not displace results', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10');
+  const controls = page.locator('.sb-controls');
+  const handle = page.getByRole('separator', { name: 'Resize walking controls and destination list' });
+  const vertical = page.getByRole('separator', { name: 'Resize destination list and map' });
+  const directory = page.locator('.poi-directory');
+  const height = () => controls.evaluate(el => Math.round(el.getBoundingClientRect().height));
+  const geometry = () => handle.evaluate(el => {
+    const before = el.previousElementSibling!;
+    const after = el.nextElementSibling!;
+    const r = el.getBoundingClientRect();
+    const grip = el.firstElementChild!.getBoundingClientRect();
+    return { above: r.top - before.getBoundingClientRect().bottom,
+      below: after.getBoundingClientRect().top - r.bottom,
+      thickness: r.height, borderBefore: getComputedStyle(before).borderBottomWidth,
+      borderAfter: getComputedStyle(after).borderTopWidth,
+      gripX: grip.left + grip.width / 2 - (r.left + r.width / 2),
+      gripY: grip.top + grip.height / 2 - (r.top + r.height / 2) };
+  });
+  const aligned = { above: 0, below: 0, thickness: 14, borderBefore: '0px', borderAfter: '0px', gripX: 0, gripY: 0 };
+  await expect(page.locator('.poi-item').first()).toBeVisible();
+  await expect(handle).toHaveAttribute('aria-orientation', 'horizontal');
+  await expect.poll(geometry).toEqual(aligned);
+  const drag = async (delta: number) => {
+    const box = (await handle.locator('.workspace-split-grip').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + delta, { steps: 8 });
+    await page.mouse.up();
+  };
+  const initial = await height();
+  const initialDirectory = await directory.evaluate(el => el.clientHeight);
+  const query = page.url();
+  // Increasing an initially content-sized pane previously did nothing.
+  await drag(72);
+  await expect.poll(height).toBe(initial + 72);
+  await expect.poll(() => directory.evaluate(el => el.clientHeight)).toBe(initialDirectory - 72);
+  await drag(-168);
+  await expect.poll(height).toBe(initial - 96);
+  await expect.poll(() => directory.evaluate(el => el.clientHeight)).toBe(initialDirectory + 96);
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 96));
+  expect(page.url()).toBe(query);
+  await handle.focus();
+  await handle.press('ArrowDown');
+  await expect.poll(height).toBe(initial - 72);
+  await handle.press('ArrowUp');
+  await expect.poll(height).toBe(initial - 96);
+  await handle.dblclick();
+  await expect.poll(height).toBe(initial);
+  // The shared vertical grip must straddle the true sidebar/map boundary.
+  const seamOffset = () => vertical.evaluate(el => {
+    const grip = el.firstElementChild!.getBoundingClientRect();
+    const sidebar = document.querySelector('.explorer-sidebar')!.getBoundingClientRect();
+    return grip.left + grip.width / 2 - sidebar.right;
+  });
+  await expect.poll(seamOffset).toBe(0);
+  await vertical.focus();
+  await vertical.press('End');
+  await expect(vertical).toHaveAttribute('aria-valuenow', '720');
+  await expect.poll(seamOffset).toBe(0);
+  await vertical.dblclick();
+  const advanced = page.getByRole('button', { name: /^More filters/ });
+  const popup = page.getByRole('dialog', { name: 'More filters' });
+  const beforePopup = await height();
+  const beforeList = await directory.boundingBox();
+  await advanced.click();
+  await expect(popup).toBeVisible();
+  await expect.poll(height).toBe(beforePopup);
+  expect(await directory.boundingBox()).toEqual(beforeList);
+  const owner = popup.getByRole('combobox', { name: 'Ownership' });
+  const source = popup.getByRole('combobox', { name: 'Data source' });
+  await owner.selectOption('indie');
+  await source.selectOption('osm');
+  await expect.poll(() => new URL(page.url()).searchParams.get('own')).toBe('indie');
+  await expect.poll(() => new URL(page.url()).searchParams.get('src')).toBe('osm');
+  await page.keyboard.press('Escape');
+  await expect(popup).toBeHidden();
+  await expect(advanced).toBeFocused();
+  await advanced.click();
+  await expect(owner).toHaveValue('indie');
+  await expect(source).toHaveValue('osm');
+  await page.keyboard.press('Escape');
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await page.getByRole('tab', { name: /^List/ }).click();
+    const walking = page.getByRole('button', { name: /Origin & walk/ });
+    if (await walking.getAttribute('aria-expanded') !== 'true') await walking.click();
+    await advanced.click();
+    await expect(popup).toBeVisible();
+    await expect.poll(async () => {
+      const r = await popup.boundingBox();
+      return !!r && r.x >= 0 && r.y >= 0 && r.x + r.width <= viewport.width && r.y + r.height <= viewport.height;
+    }).toBe(true);
+    await expect(owner).toHaveValue('indie');
+    await expect(source).toHaveValue('osm');
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await expect.poll(() => directory.evaluate(el => el.clientHeight)).toBeGreaterThan(40);
   }
 });

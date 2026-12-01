@@ -263,13 +263,16 @@ input:focus-visible,
 }
 
 .sb-controls {
-  padding: 12px 15px;
-  border-bottom: 1px solid var(--border);
+  --explorer-controls-auto-cap: 64%;
+  padding: 10px 15px 2px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
-  max-height: 64%;
+  flex-shrink: 0;
+  min-height: 0;
+  height: var(--explorer-controls-height, auto);
+  max-height: min(var(--explorer-controls-height, var(--explorer-controls-auto-cap)), max(0px, calc(100% - var(--explorer-results-reserve, 110px))));
 }
 
 .campus-picker-card {
@@ -354,6 +357,8 @@ input:focus-visible,
 
 .range-slider {
   flex: 1;
+  min-width: 0;
+  margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -515,7 +520,7 @@ input:focus-visible,
 
 /* Directory List */
 .dir-header {
-  padding: 8px 15px;
+  padding: 5px 15px 7px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -1422,11 +1427,8 @@ html[data-theme='light'] .leaflet-control-attribution {
   /* Keep a usable directory when any control expands (including List mode).
      The controls themselves scroll, rather than pushing the results out of view. */
   .sb-controls {
-    max-height: min(74%, max(0px, calc(100% - 96px)));
-    overflow-y: auto;
-    min-height: 0;
-    flex-shrink: 0;
-    padding: 6px 10px;
+    --explorer-controls-auto-cap: 74%;
+    padding: 6px 10px 2px;
     gap: 5px;
     overscroll-behavior-y: contain;
   }
@@ -1474,7 +1476,6 @@ html[data-theme='light'] .leaflet-control-attribution {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-bottom: 4px;
   }
 
   .kpi-hero-num {
@@ -1771,7 +1772,7 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .sb-controls[data-filters-open='false'] {
-    padding: 5px 10px;
+    padding: 5px 10px 2px;
     gap: 4px;
   }
 
@@ -2487,44 +2488,19 @@ html[data-theme='light'] .leaflet-control-attribution {
   color: var(--muted);
 }
 
-.secondary-drawer-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-
-.secondary-drawer-toggle {
-  appearance: none;
-  width: 100%;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  transition: border-color 120ms, color 120ms;
-}
-
-.secondary-drawer-toggle:hover,
-.secondary-drawer-toggle[data-open='true'],
-.secondary-drawer-toggle[data-has-active='true'] {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.secondary-drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding-top: 2px;
+/* Advanced filters share the anchored overlay; opening never changes pane height. */
+.explorer-more-filters { flex: 0 0 auto; min-height: 28px; }
+.explorer-more-filters[aria-expanded='true'] { border-color: var(--accent); color: var(--text); }
+.explorer-more-filters:focus-visible { outline-offset: -2px; }
+.explorer-advanced-popover { width: 320px; padding: 8px; }
+.explorer-advanced-fields { display: grid; gap: 6px; }
+.explorer-advanced-fields .query-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: center; }
+.explorer-advanced-fields .select-input { min-width: 0; min-height: 32px; }
+.secondary-filter-check { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.secondary-filter-check input { flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+@media (max-width: 960px) {
+  .explorer-more-filters, .secondary-filter-check { min-height: 36px; }
+  .explorer-advanced-fields .select-input { min-height: 36px; }
 }
 
 @media (max-width: 680px) {
@@ -2568,8 +2544,7 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .explorer-grid[data-mobile-pane='split'] .sb-controls {
-    max-height: min(74%, max(0px, calc(100% - 96px)));
-    padding: 4px 8px;
+    padding: 4px 8px 2px;
     gap: 3px;
   }
 
@@ -2748,8 +2723,7 @@ html[data-theme='light'] .leaflet-control-attribution {
     left: var(--explorer-sidebar-width, 425px);
     transform: none;
     z-index: 1060;
-    justify-items: start;
+    --workspace-split-seam: 0%;
   }
-  .explorer-grid > .workspace-split-handle::before { left: 0; transform: none; }
   .explorer-grid .leaflet-left .leaflet-control { margin-left: 16px; }
 }
