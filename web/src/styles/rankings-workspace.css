@@ -582,9 +582,9 @@
   .rankings-page .rankings-summary .stat-sub {
     font-size: 10px;
   }
-  .rankings-scope .collection-picker { flex: 1 1 100%; }
+  .rankings-scope .collection-picker { flex: 1 1 240px; }
   .rankings-scope .rankings-scope-search {
-    width: 100%;
+    flex: 1 1 240px;
     gap: 5px;
     margin-left: 0;
   }
@@ -603,7 +603,6 @@
     max-width: 100%;
     border-left: 0;
     padding-left: 0;
-    order: 1;
   }
   .rankings-cohort-pills .chip-btn,
   .rankings-cohort-controls .rankings-more-cohorts { min-height: 34px; }
@@ -667,6 +666,17 @@
     padding: 10px var(--workspace-inset);
     gap: 7px;
   }
+  .rankings-scope-main { gap: 5px; }
+  .rankings-scope .collection-picker { flex-basis: 100%; }
+  /* The filters share a row when there is room; long labels or extra
+     district filters can wrap instead of clipping the search input. */
+  .rankings-scope .rankings-scope-search { display: contents; }
+  .rankings-scope-main .rankings-cohort-controls { flex: 0 1 112px; }
+  .rankings-scope-main .rankings-cohort-select { width: 100%; }
+  .rankings-scope-search > .select-input { max-width: 34%; }
+  .rankings-scope-search > div:has(> input[type='search']) { flex: 1 1 90px; min-width: 90px; }
+  .rankings-scope-main .select-input,
+  .rankings-scope-main .search-box { min-height: 38px; }
   .rankings-page .rankings-summary .stat-tile {
     padding: 6px 8px;
     gap: 1px;

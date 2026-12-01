@@ -738,7 +738,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   aria-label="Filter by US state"
                 >
                   <option value="ALL">
-                    All States ({collectionSites.length})
+                    All States
                   </option>
                   {statesWithCounts.map(([st, cnt]) => (
                     <option key={st} value={st}>
@@ -768,7 +768,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   type="search"
                   className="search-box"
                   style={{ paddingLeft: 28, width: 205, maxWidth: '100%' }}
-                  placeholder={`Filter ${profile.siteNoun} or city...`}
+                  placeholder="Search"
                   aria-label={`Filter ${nounPlural} by name or city`}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
