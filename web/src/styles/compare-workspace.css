@@ -3,6 +3,140 @@
   gap: 7px;
 }
 
+.compare-page .compare-control-row,
+.compare-page .compare-selection,
+.compare-page .compare-mode-controls,
+.compare-page .compare-curve-heading,
+.compare-page .compare-curve-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
+}
+
+.compare-page .compare-control-row,
+.compare-page .compare-curve-heading {
+  justify-content: space-between;
+}
+
+.compare-page .compare-control-row {
+  padding-top: 4px;
+}
+
+.compare-page .compare-selection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 3px 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  min-height: 30px;
+}
+
+.compare-page .compare-remove-site {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.compare-page .compare-remove-site:hover {
+  color: var(--text);
+  background: var(--surface-1);
+}
+
+.compare-page .compare-curve-panel,
+.compare-page .compare-milestones-panel {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.compare-page .compare-milestones-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.compare-page .compare-milestones-scroll {
+  overflow-x: auto;
+}
+
+.compare-page .compare-milestones-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-page .compare-milestones-table th,
+.compare-page .compare-milestones-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.compare-page .compare-milestones-table thead th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.compare-page .compare-milestones-table tbody th {
+  text-align: left;
+  font-size: 12px;
+}
+
+.compare-page .compare-milestones-table thead th:first-child {
+  text-align: left;
+}
+
+.compare-page .compare-milestones-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.compare-page .compare-milestone-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.compare-page .compare-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.compare-page .compare-milestones-note {
+  font-size: 11px;
+}
+
+.compare-page .compare-cards-grid[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.compare-page .compare-cards-grid {
+  gap: 8px;
+}
+
 .compare-view-switch .nav-tab {
   display: inline-flex;
   align-items: center;
@@ -123,14 +257,13 @@
   border-radius: 50%;
 }
 
-.compare-legend-dot-poi {
-  background: linear-gradient(
-    90deg,
-    var(--poi-strict) 0 50%,
-    var(--poi-broad) 50% 100%
-  );
+.compare-legend-dot-meal,
+.compare-legend-dot-other {
   box-shadow: inset 0 0 0 1px var(--surface-1);
 }
+
+.compare-legend-dot-meal { background: var(--poi-strict); }
+.compare-legend-dot-other { background: var(--poi-broad); }
 
 .compare-spatial-grid {
   display: grid;
@@ -270,13 +403,48 @@
   color: var(--danger);
 }
 
-.compare-spatial-reset {
+.compare-page .compare-map-actions {
   position: absolute;
   z-index: 450;
   top: 8px;
   right: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.compare-page .compare-spatial-reset,
+.compare-page .compare-pan-toggle {
   background: color-mix(in srgb, var(--surface-1) 92%, transparent);
   backdrop-filter: blur(4px);
+}
+
+.compare-page .compare-pan-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.compare-page .compare-spatial-map-host .leaflet-bottom.leaflet-right {
+  max-width: calc(100% - 96px);
+}
+
+.compare-page .compare-spatial-map-host .leaflet-control-attribution {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.compare-page .compare-route-control {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.compare-page .compare-route-control .select-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 11.5px;
 }
 
 .compare-spatial-pane-footer {
@@ -291,11 +459,10 @@
 
 .compare-spatial-route-summary {
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 @media (min-width: 1181px) {
@@ -333,7 +500,48 @@
   }
 }
 
+@media (max-width: 1180px) {
+  .compare-page .compare-cards-grid[data-count='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 680px) {
+  .compare-page .compare-cards-grid[data-count='4'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-page .compare-curve-panel,
+  .compare-page .compare-milestones-panel {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .compare-page .compare-milestones-table th,
+  .compare-page .compare-milestones-table td {
+    padding: 7px 4px;
+    font-size: 11.5px;
+  }
+
+  .compare-page .compare-milestone-name {
+    min-width: 70px;
+    gap: 4px;
+  }
+
+  .compare-page .compare-remove-site {
+    width: 30px;
+    height: 30px;
+  }
+
+  .compare-page .compare-control-row,
+  .compare-page .compare-selection,
+  .compare-page .compare-curve-controls {
+    gap: 6px;
+  }
+
+  .compare-page .compare-walk-budget .btn-sm {
+    min-height: 34px;
+  }
   .compare-page .compare-control-card {
     padding: 8px 10px;
     gap: 8px;
@@ -391,17 +599,28 @@
     display: none;
   }
 
+  .compare-page .compare-pan-toggle,
+  .compare-page .compare-spatial-reset {
+    min-height: 36px;
+  }
+
+  .compare-page .compare-spatial-map-host .leaflet-control-zoom a {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+  }
+
+  .compare-page .compare-route-control .select-input {
+    font-size: 14px;
+    min-height: 36px;
+  }
+
   .compare-spatial-pane-footer {
     padding-left: 10px;
   }
 
   .compare-spatial-route-summary {
-    display: -webkit-box;
-    overflow: hidden;
     line-height: 1.25;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 }
 

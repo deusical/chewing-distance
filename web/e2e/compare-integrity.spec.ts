@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
 
-const card = (page: Page, name: string) => page.locator('.compare-card').filter({ hasText: name });
-const values = (page: Page, name: string) => card(page, name).locator('.ms-val');
+const values = (page: Page, name: string) => page.locator('.compare-milestones-table tbody tr')
+  .filter({ has: page.getByRole('rowheader', { name, exact: true }) }).locator('.ms-val');
 const pane = (page: Page, name: string) => page.locator('.compare-spatial-pane').filter({ hasText: name });
 const dash = '—';
 
@@ -103,4 +103,30 @@ test('coverage limit applies to curves, tooltip, best markers and maps', async (
   await expect(pane(page, 'Fixture Zero').locator('.compare-spatial-count strong')).toHaveText('0');
   await page.getByRole('button', { name: '20m', exact: true }).click();
   await expect(pane(page, 'Fixture Positive').locator('.compare-spatial-count strong')).toHaveText('2');
+});
+
+test.describe('touch comparison', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('milestones share one table and routes remain selectable without map dragging', async ({ page }) => {
+    await page.goto('/?view=compare&compare=fixture_positive,fixture_zero');
+    const matrix = page.getByRole('table', { name: /Reachable/ });
+    await expect(matrix.getByRole('columnheader')).toHaveText(['Place', '5m', '10m', '15m', '20m', '25m']);
+    await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill('2'));
+    await expect(values(page, 'Fixture Zero')).toHaveText(Array(5).fill('0'));
+    await page.getByRole('button', { name: 'Maps', exact: true }).click();
+    const first = pane(page, 'Fixture Positive');
+    const picker = first.getByRole('combobox', { name: 'Reachable destinations from Fixture Positive' });
+    await expect(picker).toBeEnabled();
+    await expect(first.getByRole('button', { name: /enable map panning/ })).toBeVisible();
+    await expect(first.locator('.compare-spatial-map-host')).not.toHaveClass(/leaflet-grab/);
+    await picker.focus();
+    await picker.press('ArrowDown');
+    await expect(first.locator('.compare-spatial-route-summary')).toContainText('Fixture Restaurant');
+    await first.getByRole('button', { name: /enable map panning/ }).click();
+    await expect(first.locator('.compare-spatial-map-host')).toHaveClass(/leaflet-grab/);
+    await first.getByRole('button', { name: /stop panning and scroll page/ }).click();
+    await expect(first.locator('.compare-spatial-map-host')).not.toHaveClass(/leaflet-grab/);
+    await expect(pane(page, 'Fixture Zero').getByRole('combobox', { name: /Reachable destinations/ })).toBeDisabled();
+  });
 });
