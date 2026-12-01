@@ -1,5 +1,18 @@
 # Chewing Distance — Repository Guide
 
+## Engineering and release rules
+
+- Keep main releasable: focused branches, reviewed PRs, passing CI, squash merges.
+- Prefer simple, cohesive modules and existing dependencies. Separate UI, state,
+  domain logic and data access. Remove replaced code; avoid speculative abstractions.
+- Preserve behavior and contracts unless intentionally changing them. Test important
+  regressions, not every combination. Seek independent review for substantive
+  changes; inspect real browser states for UI work.
+- Merge, application promotion, private source sync and public dataset publication
+  are distinct actions. Follow [release procedures](docs/RELEASING.md); never infer
+  production authorization from merge authorization or bypass gates. Record exact
+  versions, production checks and a rollback path.
+
 ## Development
 
 See the [contributor guide](CONTRIBUTING.md) for a clean-checkout setup, test
@@ -43,7 +56,7 @@ Chewing Distance features a unified, reproducible fetch command that coordinates
    PYTHONPATH=pipeline python -m chewing_distance.cli fetch --manifest pipeline/manifests/sites_manifest_all.json --sites uc_berkeley,williams --sources osm,overture
    ```
 
-3. **End-to-end update** (`fetch` -> `ingest-v3` -> `validate` -> optional `publish`):
+3. **End-to-end update** (`fetch` -> `ingest-v3` -> `validate`):
    ```bash
    # Run full pipeline for a collection
    PYTHONPATH=pipeline python -m chewing_distance.cli update --manifest pipeline/manifests/sites_manifest_all.json

@@ -23,7 +23,7 @@ The current unified fetcher uses OpenStreetMap, Overture Maps, Foursquare Open S
 
 Every unrestricted POI contributes exactly once through its primary taxonomy type. The pipeline computes shortest-path reachability curves and summary counts; the browser also routes directly on the compressed graph. Time-to-target metrics use the first matching indexed interval (30-second arrival bins where available, or supported one-minute legacy curves); they do not interpolate or fabricate arrival times. A covered zero differs from unavailable or censored data.
 
-See the [data guide](docs/DATA.md), [metric engine](docs/METRIC_ENGINE.md) and [repository guide](CLAUDE.md) for the schema, invariants and calculation details.
+See the [data guide](docs/DATA.md), [metric engine](docs/METRIC_ENGINE.md) and [repository guide](AGENTS.md) for the schema, invariants and calculation details.
 
 ## Run locally
 

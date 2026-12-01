@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 from collections.abc import Sequence
@@ -243,7 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_update = sub.add_parser(
         "update",
-        help="Run end-to-end update: fetch -> ingest-v3 -> validate -> optional publish.",
+        help="Run end-to-end update: fetch -> ingest-v3 -> validate.",
     )
     p_update.add_argument(
         "--manifest",
@@ -285,7 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_update.add_argument(
         "--publish",
         action="store_true",
-        help="Publish to Cloudflare R2 after successful validation (opt-in; never deletes).",
+        help="Deprecated: publish separately after validating the complete release.",
     )
     p_update.add_argument(
         "--bucket",
@@ -335,8 +336,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument(
         "--data-dir",
         type=Path,
-        default=DEFAULT_DATA_DIR,
-        help=f"Data directory containing index.json and sites/ (default: {DEFAULT_DATA_DIR})",
+        default=DEFAULT_DATA_OUT_DIR,
+        help=f"Data directory containing index.json and sites/ (default: {DEFAULT_DATA_OUT_DIR})",
     )
     p_pub.add_argument(
         "--bucket",
@@ -352,7 +353,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument(
         "--skip-validate",
         action="store_true",
-        help="Skip running `validate` before uploading.",
+        help="Skip validation for non-production test buckets only.",
     )
     p_pub.add_argument(
         "--force",
@@ -362,7 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument(
         "--delete",
         action="store_true",
-        help="Delete remote managed keys that no longer exist locally.",
+        help="Delete stale managed keys in non-production test buckets only.",
     )
     p_pub.add_argument(
         "--dry-run",
@@ -529,6 +530,9 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
 
 
 def _cmd_update(args: argparse.Namespace) -> int:
+    if args.publish:
+        print("Build and validate first; publish separately using the publish command.", file=sys.stderr)
+        return 1
     from .fetch import DEFAULT_RAW_DIR, fetch_sites
     from .ingest_v3 import ingest_v3
     from .validate import validate_data_dir
@@ -571,20 +575,6 @@ def _cmd_update(args: argparse.Namespace) -> int:
             print(f"  ERROR: {err}", file=sys.stderr)
         return 1
     print(f"Validation PASSED ({report.sites_checked} campuses).")
-
-    # 4. Optional Publish (strictly opt-in, never delete_stale)
-    if args.publish:
-        from .r2_sync import sync_data_to_r2
-
-        print("\n=== Publishing to Cloudflare R2 ===")
-        summary = sync_data_to_r2(
-            args.data_dir,
-            bucket=args.bucket,
-            delete_stale=False,
-            dry_run=False,
-        )
-        mb = summary.bytes_uploaded / (1024 * 1024)
-        print(f"Published to R2: {summary.uploaded} files ({mb:.2f} MiB).")
 
     return 0
 
@@ -675,7 +665,16 @@ def _cmd_stats(args: argparse.Namespace) -> int:
 
 
 def _cmd_publish(args: argparse.Namespace) -> int:
-    if not args.skip_validate:
+    from .r2_sync import load_env_file, sync_data_to_r2
+
+    load_env_file()
+    bucket = args.bucket or os.environ.get("R2_BUCKET") or DEFAULT_R2_BUCKET
+    production = bucket == DEFAULT_R2_BUCKET
+    if production and args.skip_validate:
+        print("ERROR: Production publication cannot skip validation.", file=sys.stderr)
+        return 1
+    # The production publisher always performs full validation at its boundary.
+    if not production and not args.skip_validate:
         from .validate import validate_data_dir
 
         report = validate_data_dir(args.data_dir)
@@ -692,12 +691,10 @@ def _cmd_publish(args: argparse.Namespace) -> int:
             f"(POIs={report.total_pois:,}, nodes={report.total_nodes:,})."
         )
 
-    from .r2_sync import sync_data_to_r2
-
     try:
         summary = sync_data_to_r2(
             args.data_dir,
-            bucket=args.bucket,
+            bucket=bucket,
             workers=args.workers,
             force=args.force,
             delete_stale=args.delete,

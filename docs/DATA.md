@@ -46,4 +46,4 @@ Use bounded concurrency, caching and retries for bulk downloads. This rolling se
 
 The seven POI domains are food, grocery, health, transit, third places, fitness and essentials. Each POI contributes once through its primary taxonomy type ([taxonomy](../web/src/data/taxonomy.json)). The graph uses estimated speeds (1.35 m/s on ordinary paths and 0.85 m/s on stairs) and preserves distances and times during compression. Boundary results model access from mapped site boundaries and gates; point results start at a landmark. Coverage and counts depend on source quality, access tags, boundaries, and POI matching. Missing data is not zero. Destinations not reached within the evaluated horizon are not assigned fabricated times. This is not a guarantee of travel time, route safety, accessibility or business availability.
 
-See [repository guide](../CLAUDE.md) for data invariants and [metric engine](METRIC_ENGINE.md) for measurements and resolution.
+See [repository guide](../AGENTS.md) for data invariants and [metric engine](METRIC_ENGINE.md) for measurements and resolution.

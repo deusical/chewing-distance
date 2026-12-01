@@ -30,12 +30,14 @@ No production credentials or private services are needed for these checks.
 
 ## Changes
 
+- Use focused PRs and squash-merge after CI and review. Seek independent review for substantive changes. Production promotion is separate; see [release procedures](docs/RELEASING.md).
+
 - Describe the problem and the expected behavior, with reproducible steps where possible.
 - For a data correction, include the site ID, relevant source links, verified OpenStreetMap references or coordinates, and the specific fields being corrected. Keep unsupported attributes unknown.
 - Keep changes focused. Add regression tests for code changes; for shared UI changes, inspect the relevant stories and actual application at desktop and mobile sizes, in light and dark themes.
 - Use meaningful commit messages. Do not commit credentials, caches, private screenshots, or data of any kind: site lists, coordinates, metrics, research inventories or screenshots of real results. `tests/test_no_data_in_git.py` checks this in CI. Send data corrections as issues.
 
-See [the developer guide](CLAUDE.md), [data format](docs/DATA.md), [design system](docs/DESIGN_SYSTEM.md), and [coverage workflow](research/README.md).
+See [the developer guide](AGENTS.md), [data format](docs/DATA.md), [design system](docs/DESIGN_SYSTEM.md), and [coverage workflow](research/README.md).
 
 ## Data builds and publishing
 

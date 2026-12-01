@@ -1,0 +1,58 @@
+# Releases
+
+Merging code, promoting the application, syncing private source snapshots and
+publishing public data are distinct actions. Production requires explicit
+maintainer authorization.
+
+## Merge gate
+
+Use a focused PR; require the Release checks job (Python, secret scan, frontend
+typecheck/unit tests/build/Storybook and browser checks). Inspect Cloudflare
+previews for app changes. Resolve findings; squash-merge and delete the branch.
+Seek independent review for substantive changes without imposing a second
+human approval on a solo-maintained repository.
+
+## Application
+
+Keep Cloudflare Workers Builds as the sole build/promotion mechanism. Set the
+production deploy command to `npx wrangler versions upload`, not
+`wrangler deploy`; keep automatic PR previews. Verify the setting before merging
+if in doubt. Main builds are release candidates, not live deployments.
+
+1. Check successful CI and Cloudflare build for the approved main commit. Match
+   the build commit to the candidate Worker version ID; record the current
+   active version ID for rollback and inspect the preview.
+2. With explicit authorization, promote the exact candidate at 100% in the
+   Workers dashboard (Deployments), not a fresh build.
+3. Confirm the active version and smoke-test Explorer, Rankings and Compare,
+   live data loading, representative metrics and browser errors. Record the
+   commit, version and results in the release record or PR.
+4. For a material regression, restore the previous known-good version via
+   Cloudflare rollback controls; verify production again.
+
+## Public dataset
+
+Use the populated `pipeline/data_out/` or another explicitly validated full
+release. Preserve private source changes separately with `chewing-distance data push`.
+
+```sh
+chewing-distance validate --data-dir pipeline/data_out
+chewing-distance publish --data-dir pipeline/data_out --dry-run
+# Only after explicit approval of the exact candidate:
+chewing-distance publish --data-dir pipeline/data_out
+```
+
+Record candidate and previous index hashes, validation and site IDs/count.
+Ensure every prior site ID remains, referenced graph/POI files exist, and
+metric and collection metadata agree. Do not skip validation, publish a partial
+preview or delete stale objects in a normal release. The production publisher
+checks the authoritative R2 index, refuses lost IDs or altered immutable objects,
+and backs up the previous index and mutable metadata under the ignored
+`pipeline/cache/release-backups/` directory before writing. Keep this backup
+and prior hashed artifacts. A dry run validates and compares without uploading.
+
+Verify the public index, collection/metric files and representative hashed graph
+and POI URLs; smoke-test the app. Record results and allow for cache propagation.
+Rollback restores prior validated mutable metadata first and index last, retaining
+referenced objects. Rolling top-level JSON files are not an atomic multi-object
+transaction; do not publish concurrently. See [coverage validation](../research/GOALS.md).

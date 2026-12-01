@@ -13,7 +13,7 @@ from typing import Any
 PACKAGE_DIR = Path(__file__).resolve().parent
 PIPELINE_DIR = PACKAGE_DIR.parent
 PROJECT_ROOT = PIPELINE_DIR.parent
-DEFAULT_DATA_DIR = PROJECT_ROOT / "web" / "public" / "data"
+DEFAULT_DATA_DIR = PIPELINE_DIR / "data_out"
 
 DEFAULT_R2_ACCOUNT_ID = "c5acf6f266d5686a2433e920d9a639ea"
 DEFAULT_R2_BUCKET = "chewing-distance-data"
@@ -201,6 +201,50 @@ def _md5_hex(data: bytes) -> str:
     return hashlib.md5(data).hexdigest()
 
 
+def _release_ids(payload: bytes) -> set[str]:
+    """Reject a malformed or empty production release inventory."""
+    try:
+        index = json.loads(payload)
+        rows = index["sites"]
+        ids = {row["id"] for row in rows}
+        if not ids or len(ids) != len(rows) or index["count"] != len(rows):
+            raise ValueError("empty, duplicate or inconsistent site inventory")
+        if any(not isinstance(sid, str) or not sid for sid in ids):
+            raise ValueError("invalid site ID")
+        return ids
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("Invalid production release index") from exc
+
+
+def _production_baseline(client: Any, bucket: str, remote: dict[str, str], candidate: bytes) -> dict[str, bytes]:
+    candidate_ids = _release_ids(candidate)
+    if "index.json" not in remote:
+        raise RuntimeError("Production index missing; refusing an unverified replacement")
+    previous = {"index.json": client.get_object(Bucket=bucket, Key="index.json")["Body"].read()}
+    missing = _release_ids(previous["index.json"]) - candidate_ids
+    if missing:
+        raise RuntimeError(f"Refusing to drop {len(missing)} published site(s): {', '.join(sorted(missing)[:10])}")
+    for key in TOP_LEVEL_META_FILES:
+        if key in remote:
+            previous[key] = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    return previous
+
+
+def _save_release_backup(previous: dict[str, bytes]) -> Path:
+    digest = hashlib.sha256()
+    for key, payload in sorted(previous.items()):
+        digest.update(key.encode())
+        digest.update(hashlib.sha256(payload).digest())
+    backup = PIPELINE_DIR / "cache" / "release-backups" / digest.hexdigest()
+    backup.mkdir(parents=True, exist_ok=True)
+    for key, payload in previous.items():
+        path = backup / key
+        path.write_bytes(payload)
+        if path.read_bytes() != payload:
+            raise RuntimeError(f"Failed to verify rollback metadata: {key}")
+    return backup
+
+
 def _cache_control_for_key(key: str) -> str:
     if key == "index.json":
         return INDEX_CACHE_CONTROL
@@ -283,6 +327,15 @@ def sync_data_to_r2(
     resolved_account = account_id or os.environ.get("R2_ACCOUNT_ID") or DEFAULT_R2_ACCOUNT_ID
     resolved_bucket = bucket or os.environ.get("R2_BUCKET") or DEFAULT_R2_BUCKET
 
+    production = resolved_bucket == DEFAULT_R2_BUCKET
+    if production:
+        if allow_partial or delete_stale:
+            raise RuntimeError("Production releases must be complete and retain prior objects")
+        from .validate import validate_data_dir
+
+        report = validate_data_dir(data_path)
+        if not report.ok:
+            raise RuntimeError(f"Production validation failed: {'; '.join(report.errors[:5])}")
     if client is None:
         resolved_key = access_key_id or os.environ.get("R2_ACCESS_KEY_ID")
         resolved_secret = secret_access_key or os.environ.get("R2_SECRET_ACCESS_KEY")
@@ -298,6 +351,10 @@ def sync_data_to_r2(
 
     all_local = [*pre_index_files, index_entry]
     remote_etags = _list_remote_etags(client, resolved_bucket)
+    previous = (
+        _production_baseline(client, resolved_bucket, remote_etags, index_entry[1].read_bytes())
+        if production else {}
+    )
 
     pre_index_to_upload: list[tuple[str, bytes, str]] = []
     index_to_upload: tuple[str, bytes, str] | None = None
@@ -311,6 +368,9 @@ def sync_data_to_r2(
         if not force and remote_etags.get(key) == _md5_hex(payload):
             skipped += 1
             continue
+        if production and _cache_control_for_key(key) == IMMUTABLE_SITE_CACHE_CONTROL:
+            if key in remote_etags and remote_etags[key] != _md5_hex(payload):
+                raise RuntimeError(f"Refusing to overwrite immutable object: {key}")
         pre_index_to_upload.append((key, payload, _cache_control_for_key(key)))
 
     idx_key, idx_path = index_entry
@@ -336,16 +396,20 @@ def sync_data_to_r2(
 
     def _put_one(item: tuple[str, bytes, str]) -> str:
         key, payload, cache_control = item
-        client.put_object(
+        response = client.put_object(
             Bucket=resolved_bucket,
             Key=key,
             Body=payload,
             ContentType="application/json",
             CacheControl=cache_control,
         )
+        if production and (response.get("ETag") or "").strip('"').lower() != _md5_hex(payload):
+            raise RuntimeError(f"Upload checksum verification failed: {key}")
         return key
 
     if not dry_run:
+        if production and (pre_index_to_upload or index_to_upload):
+            print(f"Previous release metadata saved to {_save_release_backup(previous)}")
         if pre_index_to_upload:
             with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
                 futures = [pool.submit(_put_one, item) for item in pre_index_to_upload]

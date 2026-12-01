@@ -80,3 +80,42 @@ jobs:
       - name: Build Storybook catalog
         working-directory: web
         run: npm run build:storybook
+
+  browser:
+    name: Browser verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Critical app workflows, geometry and accessibility
+        run: npm run test:e2e
+        working-directory: web
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-browser-evidence
+          path: |
+            web/test-results
+            web/playwright-report
+          retention-days: 7
+
+  gate:
+    name: Release checks
+    runs-on: ubuntu-latest
+    needs: [validate-pipeline, secret-scan, build-web, browser]
+    if: ${{ always() }}
+    steps:
+      - name: Require all checks to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success")'
