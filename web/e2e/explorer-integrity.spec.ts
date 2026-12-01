@@ -194,3 +194,135 @@ test('disconnected nearby destinations are shown as no route, not infinite walki
   await page.getByRole('tab', { name: 'Map', exact: true }).click();
   await expect(page.locator('.explorer-map-context')).toContainText('No route in available graph');
 });
+
+
+test('Explorer splitter resizes the list without changing the walking query or map camera', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10');
+  const handle = page.getByRole('separator', { name: 'Resize destination list and map' });
+  const sidebar = page.locator('.explorer-sidebar');
+  const map = page.locator('.leaflet-host');
+  const width = () => sidebar.evaluate(el => el.getBoundingClientRect().width);
+  await expect(handle).toBeVisible();
+  await expect.poll(width).toBe(425);
+  const row = page.locator('.poi-item-select').first();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  // Reconstruct the displayed zoom and projected center from the active tile.
+  // ArcGIS tiles encode native z/y/x in their URL; Leaflet scales fractional zooms.
+  const camera = () => map.evaluate(el => {
+    const tiles = el.querySelectorAll<HTMLImageElement>('.leaflet-tile-container:last-child .leaflet-tile-loaded');
+    const tile = tiles[0];
+    if (!tile) return null;
+    const [, z, y, x] = new URL(tile.src).pathname.match(/\/tile\/(\d+)\/(\d+)\/(\d+)/) ?? [];
+    const bounds = tile.getBoundingClientRect();
+    const view = el.getBoundingClientRect();
+    const world = 2 ** Number(z);
+    return {
+      zoom: Math.log2(bounds.width / 256) + Number(z),
+      x: (Number(x) + (view.left + view.width / 2 - bounds.left) / bounds.width) / world,
+      y: (Number(y) + (view.top + view.height / 2 - bounds.top) / bounds.height) / world,
+    };
+  });
+  await expect.poll(camera).not.toBeNull();
+  const initial = (await camera())!;
+  await page.locator('.leaflet-control-zoom-out').click();
+  await expect.poll(async () => (await camera())?.zoom).toBeLessThan(initial.zoom);
+  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
+  const beforeCamera = (await camera())!;
+  const query = page.url();
+  const count = await page.locator('.kpi-hero-num').innerText();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 3, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 153, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(575);
+  await expect(handle).toHaveAttribute('aria-valuenow', '575');
+  await expect.poll(async () => (await camera())?.zoom).toBeCloseTo(beforeCamera.zoom, 4);
+  const afterCamera = (await camera())!;
+  const pixelScale = 256 * 2 ** beforeCamera.zoom;
+  expect(Math.abs(afterCamera.x - beforeCamera.x) * pixelScale).toBeLessThan(3);
+  expect(Math.abs(afterCamera.y - beforeCamera.y) * pixelScale).toBeLessThan(3);
+  // The map-side hit target must not steal clicks from the first pixels of the zoom control.
+  const zoomEdge = await page.locator('.leaflet-control-zoom-in').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2));
+  });
+  expect(zoomEdge).toBe(true);
+  expect(page.url()).toBe(query);
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.kpi-hero-num')).toHaveText(count);
+  await handle.focus();
+  await handle.press('ArrowRight');
+  await expect.poll(width).toBe(600);
+  await handle.press('Home');
+  await expect.poll(width).toBe(375);
+  await handle.press('End');
+  await expect.poll(width).toBe(720);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(handle).toBeVisible();
+  await expect.poll(width).toBe(544);
+  await expect(handle).toHaveAttribute('aria-valuemax', '544');
+  expect((await map.boundingBox())!.width).toBeGreaterThanOrEqual(480);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
+  await handle.dblclick();
+  await expect.poll(width).toBe(375);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(handle).toBeHidden();
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await expect(map).toBeVisible();
+  await page.getByRole('tab', { name: /^List/ }).click();
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect(handle).toBeVisible();
+  await expect(map).toBeVisible();
+  expect((await map.boundingBox())!.height).toBeGreaterThan(200);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(handle).toBeVisible();
+  await expect.poll(width).toBe(425);
+  expect(page.url()).toBe(query);
+});
+
+
+test('compact Explorer keeps filter controls and results reachable on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10');
+  const controls = page.locator('.sb-controls');
+  const toggle = page.locator('.filter-drawer-toggle');
+  const directory = page.locator('.poi-directory');
+  const legend = page.locator('.map-legend-card');
+  await expect(page.locator('.poi-item').first()).toBeVisible();
+  const hitToggle = () => toggle.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await controls.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(hitToggle).toBe(true);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const lunch = page.getByRole('button', { name: 'Lunch Bell', exact: true });
+    if (await lunch.getAttribute('aria-pressed') !== 'true') await lunch.click();
+    const breakInput = page.getByLabel('Total Break (min)');
+    await breakInput.fill('45');
+    await expect(breakInput).toHaveValue('45');
+    await expect.poll(() => directory.evaluate(el => el.clientHeight)).toBeGreaterThan(40);
+    await controls.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(hitToggle).toBe(true);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('button', { name: 'Legend', exact: true }).click();
+    await expect(legend).toBeVisible();
+    const fits = await legend.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const map = el.closest('.map-stage')!.getBoundingClientRect();
+      return r.top >= map.top && r.bottom <= map.bottom && r.left >= map.left && r.right <= map.right;
+    });
+    expect(fits).toBe(true);
+    await page.getByRole('button', { name: 'Legend', exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+  }
+});

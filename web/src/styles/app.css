@@ -1419,26 +1419,16 @@ html[data-theme='light'] .leaflet-control-attribution {
     border-top: 1px solid var(--border);
   }
 
-  .sb-controls,
-  .sb-controls[data-filters-open='false'] {
-    max-height: none;
-    overflow: visible;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    gap: 6px;
-  }
-
-  .sb-controls[data-filters-open='true'] {
-    max-height: 74%;
+  /* Keep a usable directory when any control expands (including List mode).
+     The controls themselves scroll, rather than pushing the results out of view. */
+  .sb-controls {
+    max-height: min(74%, max(0px, calc(100% - 96px)));
     overflow-y: auto;
+    min-height: 0;
     flex-shrink: 0;
-    padding: 8px 12px;
-    gap: 8px;
-  }
-
-  .explorer-grid[data-mobile-pane='list'] .sb-controls[data-filters-open='true'] {
-    max-height: none;
-    overflow: visible;
+    padding: 6px 10px;
+    gap: 5px;
+    overscroll-behavior-y: contain;
   }
 
   .campus-picker-card {
@@ -1457,7 +1447,8 @@ html[data-theme='light'] .leaflet-control-attribution {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 10px;
+    min-height: 32px;
+    padding: 5px 10px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -1482,8 +1473,8 @@ html[data-theme='light'] .leaflet-control-attribution {
   .collapsible-filters[data-open='true'] {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-bottom: 12px;
+    gap: 6px;
+    padding-bottom: 4px;
   }
 
   .kpi-hero-num {
@@ -1553,12 +1544,15 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .map-legend-card[data-open='true'] {
-    bottom: 58px;
+    bottom: 62px;
     right: 10px;
     z-index: 1050;
-    max-height: calc(100% - 68px);
+    padding: 6px 9px;
+    gap: 4px;
+    max-height: max(24px, calc(100% - 116px));
     overflow-y: auto;
-    max-width: min(260px, calc(100vw - 20px));
+    max-width: min(260px, calc(100% - 20px));
+    overscroll-behavior: contain;
   }
 
 }
@@ -2547,7 +2541,7 @@ html[data-theme='light'] .leaflet-control-attribution {
 }
 
 /* Phone Landscape Optimization (e.g. 844x390, 740x360) */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
   .explorer-grid,
   .explorer-grid[data-mobile-pane='split'] {
     grid-template-columns: 1fr 1fr;
@@ -2574,11 +2568,16 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .explorer-grid[data-mobile-pane='split'] .sb-controls {
-    max-height: 55%;
-    overflow-y: auto;
-    padding: 6px 10px;
-    gap: 5px;
+    max-height: min(74%, max(0px, calc(100% - 96px)));
+    padding: 4px 8px;
+    gap: 3px;
   }
+
+  .explorer-grid .map-hint-pill { display: none; }
+  .explorer-grid .map-top-bar { justify-content: flex-end; }
+  .explorer-grid[data-mobile-pane='split'] .poi-directory { padding: 3px 8px 8px; gap: 3px; }
+  .explorer-grid[data-mobile-pane='split'] .poi-item:not([data-selected='true']) { padding: 4px 8px; }
+  .explorer-grid[data-mobile-pane='split'] .poi-item:not([data-selected='true']) .src-row { display: none; }
 
   .explorer-grid[data-mobile-pane='map'] {
     grid-template-columns: 1fr;
@@ -2651,7 +2650,27 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .lens-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .explorer-sidebar .lens-pill { flex-shrink: 0; }
 @media (max-width: 960px) {
-  .explorer-sidebar .kpi-banner { min-height: 66px; padding: 5px 9px 10px; }
+  .explorer-sidebar .kpi-banner { min-height: 0; padding: 3px 8px 9px; gap: 3px; }
+  .explorer-sidebar .kpi-meta-col { line-height: 1.2; }
+  .explorer-sidebar .campus-picker-card { gap: 2px 6px; padding: 4px 7px; }
+  .explorer-sidebar .campus-picker-actions { gap: 4px; }
+  .explorer-sidebar .campus-picker-actions .ui-button { min-height: 34px; padding: 4px 7px; }
+  .explorer-sidebar .campus-picker-actions .ui-button svg { display: none; }
+  .explorer-sidebar .campus-sub { min-height: 15px; }
+  /* Both place actions occupy the same height as the two-line title/context.
+     Keep the full text in the DOM; long context can wrap rather than widening the card. */
+  .explorer-sidebar .campus-picker-actions { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .explorer-sidebar .campus-sub { grid-area: 2 / 1 / 3 / 2; flex-wrap: wrap; gap: 2px 5px; }
+  .explorer-sidebar .context-col-badge { max-width: 100%; }
+  .explorer-sidebar .campus-metadata { white-space: normal; font-size: 10.5px; line-height: 1.15; overflow-wrap: anywhere; }
+  .explorer-sidebar .filter-drawer-toggle { position: sticky; z-index: 2; }
+  .explorer-sidebar .filter-drawer-toggle[data-open='false'] { bottom: 0; }
+  .explorer-sidebar .filter-drawer-toggle[data-open='true'] { top: 0; }
+  .explorer-sidebar .sb-controls[data-filters-open='false'] { scroll-padding-bottom: 36px; }
+  .explorer-sidebar .sb-controls[data-filters-open='true'] { scroll-padding-top: 36px; }
+  .explorer-sidebar .collapsible-filters .ctrl-block { gap: 4px; }
+  .explorer-sidebar .collapsible-filters .lunch-panel { padding: 6px 8px; gap: 5px; }
+  .explorer-grid .legend-toggle-btn { min-height: 32px; padding: 4px 9px; }
   .explorer-sidebar .kpi-hero-num { font-size: 23px; }
   .explorer-sidebar .seg-bar-thin { left: 9px; right: 9px; bottom: 4px; }
 }
@@ -2713,4 +2732,24 @@ html[data-theme='light'] .leaflet-control-attribution {
 @media (max-width: 680px) {
   .explorer-fit-btn { min-height: 38px; min-width: 38px; padding: 6px; }
   .explorer-fit-btn span { display: none; }
+}
+
+/* Explorer shares the Rankings grip, but keeps its existing desktop breakpoint.
+   Put the hit target on the map side of the seam so the sidebar scrollbar stays usable. */
+.explorer-grid > .workspace-split-handle { display: none; }
+@media (min-width: 961px) {
+  .explorer-grid {
+    position: relative;
+    grid-template-columns: var(--explorer-sidebar-width, 425px) minmax(0, 1fr);
+  }
+  .explorer-grid > .explorer-sidebar { border-right: 0; min-width: 0; }
+  .explorer-grid > .workspace-split-handle {
+    display: grid;
+    left: var(--explorer-sidebar-width, 425px);
+    transform: none;
+    z-index: 1060;
+    justify-items: start;
+  }
+  .explorer-grid > .workspace-split-handle::before { left: 0; transform: none; }
+  .explorer-grid .leaflet-left .leaflet-control { margin-left: 16px; }
 }

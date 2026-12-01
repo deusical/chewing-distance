@@ -103,42 +103,42 @@
 
 /* Only one visible seam. The independent 14px hit target does not consume grid
    width or require parallel borders. Keyboard resizing gets a clear focus cue. */
-.workspace-split-handle { display: none; }
+.workspace-split-handle {
+  position: absolute;
+  inset-block: 0;
+  left: var(--table-share, 50%);
+  transform: translateX(-50%);
+  width: 14px;
+  display: none;
+  place-items: center;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.workspace-split-handle::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.workspace-split-grip {
+  position: relative;
+  width: 5px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  pointer-events: none;
+}
+.workspace-split-handle:hover::before,
+.workspace-split-handle:focus-visible::before { width: 2px; background: var(--accent); }
+.workspace-split-handle:hover .workspace-split-grip,
+.workspace-split-handle:focus-visible .workspace-split-grip { background: var(--accent); }
+.workspace-split-handle:focus-visible { outline: none; }
 @media (min-width: 1181px) {
-  .workspace-split-handle {
-    position: absolute;
-    inset-block: 0;
-    left: var(--table-share, 50%);
-    transform: translateX(-50%);
-    width: 14px;
-    display: grid;
-    place-items: center;
-    z-index: 5;
-    cursor: col-resize;
-    touch-action: none;
-    outline: none;
-  }
-  .workspace-split-handle::before {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 1px;
-    background: var(--border);
-    pointer-events: none;
-  }
-  .workspace-split-grip {
-    position: relative;
-    width: 5px;
-    height: 28px;
-    border-radius: 3px;
-    background: var(--border-strong);
-    pointer-events: none;
-  }
-  .workspace-split-handle:hover::before,
-  .workspace-split-handle:focus-visible::before { width: 2px; background: var(--accent); }
-  .workspace-split-handle:hover .workspace-split-grip,
-  .workspace-split-handle:focus-visible .workspace-split-grip { background: var(--accent); }
-  .workspace-split-handle:focus-visible { outline: none; }
+  .workspace-split-handle { display: grid; }
 }

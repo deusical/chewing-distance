@@ -1,4 +1,5 @@
 import { Button } from './ui/Controls';
+import { WorkspaceSplitHandle } from './WorkspaceControls';
 import React, {
   useCallback,
   useEffect,
@@ -174,6 +175,22 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const [legendOpen, setLegendOpen] = useState<boolean>(false);
 
   const prevSiteIdRef = useRef<string>(siteId);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [workspaceWidth, setWorkspaceWidth] = useState(() => window.innerWidth);
+  const [preferredSidebarWidth, setPreferredSidebarWidth] = useState<number | null>(null);
+  // Preserve the compact desktop default and leave room for map controls.
+  const defaultSidebarWidth = workspaceWidth <= 1200 ? 375 : 425;
+  const maxSidebarWidth = Math.max(375, Math.min(720, workspaceWidth - 480));
+  const sidebarWidth = Math.min(maxSidebarWidth, preferredSidebarWidth ?? defaultSidebarWidth);
+  useLayoutEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const measure = () => setWorkspaceWidth(workspace.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, []);
   const mapHostRef = useRef<HTMLDivElement>(null);
   const directoryRef = useRef<HTMLDivElement>(null);
   const selectedRowRef = useRef<HTMLDivElement>(null);
@@ -996,7 +1013,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const isFoodDomain = activeLensDesc.domain === 'food';
 
   return (
-    <div className="explorer-grid" data-mobile-pane={mobilePane}>
+    <div ref={workspaceRef} className="explorer-grid" data-mobile-pane={mobilePane}
+      style={{ '--explorer-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}>
       {/* Mobile / Tablet Portrait Layout Switcher (hidden on > 960px via CSS) */}
       <div
         className="mobile-pane-bar"
@@ -1038,7 +1056,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </button>
       </div>
 
-      <aside className="explorer-sidebar">
+      <aside id="explorer-sidebar" className="explorer-sidebar">
         <div className="sb-controls" data-filters-open={filtersOpen}>
           {/* Switch 1: Campus Switcher Card + Inline Collection Context Badge */}
           <div className="campus-picker-card">
@@ -1175,6 +1193,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             type="button"
             className="filter-drawer-toggle"
             aria-expanded={filtersOpen}
+            aria-controls="explorer-walk-controls"
             data-open={filtersOpen}
             onClick={() => setFiltersOpen((o) => !o)}
           >
@@ -1197,7 +1216,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           </button>
 
           {/* Collapsible Origin + Walk Controls + Secondary Drawer */}
-          <div className="collapsible-filters" data-open={filtersOpen}>
+          <div id="explorer-walk-controls" className="collapsible-filters" data-open={filtersOpen}>
             {/* 1. Starting Border / Gate / Custom Pin */}
             <div className="ctrl-block origin-controls">
               <div className="ctrl-header origin-header">
@@ -1579,6 +1598,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </div>
       </aside>
 
+      <WorkspaceSplitHandle container={workspaceRef} value={sidebarWidth}
+        label="Resize destination list and map" controls="explorer-sidebar" unit="pixels" min={375} max={maxSidebarWidth}
+        reset={defaultSidebarWidth} step={25}
+        onChange={width => {
+          resizeFitRef.current = null;
+          setPreferredSidebarWidth(width === defaultSidebarWidth ? null : width);
+        }} />
+
       {/* Leaflet Canvas Map Stage */}
       <main className="map-stage">
         <div className="map-top-bar">
@@ -1658,6 +1685,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           type="button"
           className="legend-toggle-btn"
           aria-expanded={legendOpen}
+          aria-controls="explorer-map-legend"
           data-open={legendOpen}
           onClick={() => setLegendOpen((o) => !o)}
         >
@@ -1665,7 +1693,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           <span>Legend</span>
         </button>
 
-        <div className="map-legend-card" data-open={legendOpen}>
+        <div id="explorer-map-legend" className="map-legend-card" data-open={legendOpen}>
           {isFoodDomain ? (
             <>
               <div className="legend-item">
