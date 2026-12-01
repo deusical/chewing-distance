@@ -393,6 +393,8 @@ test('Explorer splitters follow the pointer in both directions and advanced filt
   await expect(vertical).toHaveAttribute('aria-valuenow', '720');
   await expect.poll(seamOffset).toBe(0);
   await vertical.dblclick();
+  // Narrowing the sidebar rewraps the controls; measure only after that settles.
+  await expect.poll(height).toBe(initial);
   const advanced = page.getByRole('button', { name: /^More filters/ });
   const popup = page.getByRole('dialog', { name: 'More filters' });
   const beforePopup = await height();

@@ -8,10 +8,10 @@
 - Preserve behavior and contracts unless intentionally changing them. Test important
   regressions, not every combination. Seek independent review for substantive
   changes; inspect real browser states for UI work.
-- Merge, application promotion, private source sync and public dataset publication
-  are distinct actions. Follow [release procedures](docs/RELEASING.md); never infer
-  production authorization from merge authorization or bypass gates. Record exact
-  versions, production checks and a rollback path.
+- Merging to main deploys the app to production: merge only with explicit
+  authorization and never bypass gates. Private source sync and public dataset
+  publication are separate; merge authorization never covers them. Follow
+  [release procedures](docs/RELEASING.md).
 
 ## Development
 

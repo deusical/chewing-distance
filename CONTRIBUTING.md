@@ -30,7 +30,7 @@ No production credentials or private services are needed for these checks.
 
 ## Changes
 
-- Use focused PRs and squash-merge after CI and review. Seek independent review for substantive changes. Production promotion is separate; see [release procedures](docs/RELEASING.md).
+- Use focused PRs and squash-merge after CI and review. Seek independent review for substantive changes. Merging to main deploys the app; see [release procedures](docs/RELEASING.md).
 
 - Describe the problem and the expected behavior, with reproducible steps where possible.
 - For a data correction, include the site ID, relevant source links, verified OpenStreetMap references or coordinates, and the specific fields being corrected. Keep unsupported attributes unknown.
