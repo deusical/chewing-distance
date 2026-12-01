@@ -15,7 +15,7 @@ import {
   ChevronUp,
   Clock,
   Compass,
-  ExternalLink,
+  Focus,
   Info,
   List,
   Loader2,
@@ -55,6 +55,7 @@ import {
 import { buildReachabilityNetworkSegments } from '../utils/mapReachability';
 import { makeBasemapGroup, readCssToken } from '../utils/mapVisuals';
 import { LensPicker } from './LensPicker';
+import { ExplorerDestinationRow } from './ExplorerDestinationRow';
 import type {
   BasemapMode,
   CollectionId,
@@ -100,14 +101,6 @@ export interface ExplorerViewProps {
   onOpenCommandModal: () => void;
   onJumpToCollection?: (collection: CollectionId, slice?: string) => void;
 }
-
-const SRC_SHORT: Record<string, string> = {
-  osm: 'OSM',
-  overture: 'OVT',
-  foursquare: 'FSQ',
-  alltheplaces: 'ATP',
-  gov: 'GOV',
-};
 
 function matchesDestinationQuery(item: EvaluatedPoi, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -183,6 +176,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const prevSiteIdRef = useRef<string>(siteId);
   const mapHostRef = useRef<HTMLDivElement>(null);
   const directoryRef = useRef<HTMLDivElement>(null);
+  const selectedRowRef = useRef<HTMLDivElement>(null);
+  const [reveal, setReveal] = useState<{ id: string; focus?: boolean } | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<L.Canvas | null>(null);
   const tileGroupRef = useRef<L.LayerGroup | null>(null);
@@ -196,6 +191,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const lastCenteredSiteRef = useRef<string | null>(null);
   const pendingInitialFitRef = useRef<(() => void) | null>(null);
   const resizeFitRef = useRef<(() => void) | null>(null);
+  const fitCurrentWalkRef = useRef<(() => void) | null>(null);
   const activeSiteRef = useRef<IndexedSite | null>(null);
   activeSiteRef.current = dataReady ? site : null;
 
@@ -221,7 +217,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   // Don't reframe a changed walking query on subsequent layout resizes.
   useEffect(() => {
     resizeFitRef.current = null;
-  }, [siteId, originId, effectiveWalkMins, walkMps, showCircle]);
+  }, [siteId, originId, effectiveWalkMins, walkMps, showCircle, lens, ownershipMode, srcFilter]);
 
   // Sync basemap automatically when global theme flips (unless user chose satellite)
   useEffect(() => {
@@ -364,6 +360,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       lastCenteredSiteRef.current = null;
       pendingInitialFitRef.current = null;
       resizeFitRef.current = null;
+      fitCurrentWalkRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -522,12 +519,32 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     }
   }, [loadingSite, requestedPoiId, selectedPoiId]);
 
+  // Reveal map selections inside the directory, without scrolling the page.
+  useLayoutEffect(() => {
+    if (!reveal) return;
+    if (reveal.id !== selectedPoiId) {
+      if (!loadingSite) setReveal(null);
+      return;
+    }
+    const dir = directoryRef.current;
+    const row = selectedRowRef.current;
+    if (!dir || !row || !dir.clientHeight) return;
+    const outer = dir.getBoundingClientRect();
+    const inner = row.getBoundingClientRect();
+    if (inner.top < outer.top || inner.bottom > outer.bottom) {
+      dir.scrollTop += inner.top - outer.top;
+    }
+    if (reveal.focus) row.querySelector('button')?.focus({ preventScroll: true });
+    setReveal(null);
+  }, [reveal, selectedPoiId, loadingSite, mobilePane]);
+
   const selectMapPoi = useCallback((item: EvaluatedPoi) => {
     // Map markers include results outside the active directory search/tab.
     // Reveal their own result set so the locked route has a corresponding row.
     setDirTab(item.crowTrap ? 'traps' : 'reachable');
     setVenueQuery((query) => matchesDestinationQuery(item, query) ? query : '');
     setSelectedPoiId(item.poi.id);
+    setReveal({ id: item.poi.id });
   }, []);
 
   // Border-mode crow-flies barrier contours (Marching Squares iso-distance loops)
@@ -551,21 +568,15 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       layers.route.clearLayers();
       if (!item || !site || !routingState) return;
 
-      const coords = buildRouteToPoi(
-        site,
-        routingState.dj,
-        routingState.origin,
-        item.poi,
-      );
       const rCol = readCssToken('--route-highlight', '#f43f5e');
-
-      L.polyline(coords, {
-        renderer,
-        color: rCol,
-        weight: 4.5,
-        opacity: 0.95,
-        interactive: false,
-      }).addTo(layers.route);
+      // A straight-line barrier trap can be disconnected in the walking graph.
+      // Keep its destination marker, but never draw a fictitious connecting route.
+      if (Number.isFinite(item.walkMin)) {
+        const coords = buildRouteToPoi(site, routingState.dj, routingState.origin, item.poi);
+        L.polyline(coords, {
+          renderer, color: rCol, weight: 4.5, opacity: 0.95, interactive: false,
+        }).addTo(layers.route);
+      }
 
       L.circleMarker([item.poi.lat, item.poi.lon], {
         renderer,
@@ -580,6 +591,38 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     [site, routingState],
   );
 
+  const restoreLockedRoute = useCallback(() => {
+    const locked = routingState?.evalPois.find(item => item.poi.id === selectedPoiIdRef.current);
+    drawRoute(locked ?? null);
+  }, [routingState, drawRoute]);
+
+  const clearRoute = useCallback(() => {
+    selectedPoiIdRef.current = null;
+    setSelectedPoiId(null);
+    setReveal(null);
+    drawRoute(null);
+  }, [drawRoute]);
+
+  const selectPoiRow = useCallback((item: EvaluatedPoi) => {
+    selectedPoiIdRef.current = item.poi.id;
+    setSelectedPoiId(item.poi.id);
+    drawRoute(item);
+    const pan = () => {
+      if (selectedPoiIdRef.current !== item.poi.id) return;
+      const map = mapRef.current;
+      resizeFitRef.current = null;
+      map?.invalidateSize({ pan: false });
+      map?.panTo([item.poi.lat, item.poi.lon], { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+    };
+    if (window.innerWidth <= 960 && mobilePane === 'list') {
+      setMobilePane('split');
+      setReveal({ id: item.poi.id, focus: true });
+      requestAnimationFrame(pan);
+    } else {
+      pan();
+    }
+  }, [drawRoute, mobilePane]);
+
   // Render street network, borders, context fences, and POI pins on Canvas
   // (Decoupled from `selectedPoiId` so clicking a POI never rebuilds 20,000+ polylines/pins)
   useEffect(() => {
@@ -593,6 +636,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     layers.origin.clearLayers();
     layers.poi.clearLayers();
     layers.route.clearLayers();
+    fitCurrentWalkRef.current = null;
     if (!site || !routingState) return;
 
     const { origin, dj, evalPois } = routingState;
@@ -635,9 +679,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       core: coreReachCoords,
     } = buildReachabilityNetworkSegments(site, origin, dj, effectiveWalkMins);
 
-    // Fit once per visited site, after origin normalization and graph loading.
-    // The unreachable graph is context, not the subject of the initial view.
-    if (lastCenteredSiteRef.current !== site.id && originId === origin.id) {
+    // Frame reachable geometry rather than the entire downloaded graph.
+    // Recompute the explicit Fit walk action for every current query; only the
+    // first normalized view of a site is fitted automatically.
+    {
       const bounds = L.latLngBounds([]);
       for (const line of outerReachCoords) for (const point of line) bounds.extend(point);
       for (const line of coreReachCoords) for (const point of line) bounds.extend(point);
@@ -654,20 +699,20 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         if (item.reachable) bounds.extend([item.poi.lat, item.poi.lon]);
       }
       // Keep some neighborhood context even when the reachable graph is tiny.
-      if (bounds.isValid()) bounds.extend(bounds.getCenter().toBounds(250));
+      if (bounds.isValid()) bounds.extend(bounds.getCenter().toBounds(180));
       let fittedWidth = 0;
       let fittedHeight = 0;
-      const fit = () => {
+      const fit = (force = false) => {
         const host = mapHostRef.current;
         if (!host || host.clientWidth < 100 || host.clientHeight < 100) return;
-        if (host.clientWidth === fittedWidth && host.clientHeight === fittedHeight) return;
+        if (!force && host.clientWidth === fittedWidth && host.clientHeight === fittedHeight) return;
         map.invalidateSize({ pan: true, animate: false });
         const compact = host.clientHeight < 450 || host.clientWidth < 500;
         if (bounds.isValid()) {
           map.fitBounds(bounds, {
             animate: false,
-            paddingTopLeft: compact ? [20, 40] : [48, 60],
-            paddingBottomRight: compact ? [20, 28] : [48, 60],
+            paddingTopLeft: compact ? [12, 44] : [28, 44],
+            paddingBottomRight: compact ? [12, 20] : [28, 36],
             maxZoom: 18,
           });
         } else {
@@ -677,10 +722,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         pendingInitialFitRef.current = null;
         fittedWidth = host.clientWidth;
         fittedHeight = host.clientHeight;
-        resizeFitRef.current = fit;
+        resizeFitRef.current = () => fit();
       };
-      pendingInitialFitRef.current = fit;
-      fit();
+      fitCurrentWalkRef.current = () => fit(true);
+      if (lastCenteredSiteRef.current !== site.id && originId === origin.id) {
+        pendingInitialFitRef.current = () => fit();
+        fit();
+      }
     }
 
     L.polyline(unreachCoords, {
@@ -799,16 +847,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     const colDim = readCssToken('--poi-dim', 'rgba(148,163,184,0.25)');
     const ringCol = readCssToken('--surface-1', '#161922');
 
-    const restoreLockedRoute = () => {
-      const lockedId = selectedPoiIdRef.current;
-      if (lockedId) {
-        const locked = evalPois.find((x) => x.poi.id === lockedId);
-        drawRoute(locked ?? null);
-      } else {
-        drawRoute(null);
-      }
-    };
-
     for (let i = 0; i < evalPois.length; i++) {
       const item = evalPois[i];
       if (item.reachable || item.crowTrap) continue;
@@ -834,7 +872,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         fillOpacity: 0.96,
       }).addTo(layers.poi);
       m.bindTooltip(
-        tooltipText(`${item.poi.name} · ${item.walkMin.toFixed(1)} min actual walk (crow-flies barrier trap)`),
+        tooltipText(`${item.poi.name} · ${Number.isFinite(item.walkMin) ? item.walkMin.toFixed(1) + ' min actual walk' : 'No route in available graph'} (crow-flies barrier trap)`),
         { direction: 'top', offset: [0, -5] },
       );
       m.on('mouseover', () => drawRoute(item));
@@ -871,7 +909,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
     // Restore locked route if still present
     restoreLockedRoute();
-    return () => { pendingInitialFitRef.current = null; };
+    return () => {
+      pendingInitialFitRef.current = null;
+      fitCurrentWalkRef.current = null;
+    };
   }, [
     site,
     siteId,
@@ -884,6 +925,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     theme,
     basemap,
     drawRoute,
+    restoreLockedRoute,
     selectMapPoi,
   ]);
 
@@ -942,10 +984,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const secondaryActiveCount =
     (ownershipMode !== 'all' ? 1 : 0) +
     (srcFilter !== 'all' ? 1 : 0) +
-    (showCircle ? 1 : 0) +
-    (lunchMode ? 1 : 0);
+    (showCircle ? 1 : 0);
 
-  const filterSummary = `${effectiveWalkMins}m walk${
+  const kind = routingState?.origin.kind ?? originId.split(':')[0];
+  const originKind = kind === 'border' ? 'Boundary' : kind === 'custom' ? 'Custom pin' : 'Point';
+  const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
 
@@ -1207,9 +1250,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               </select>
               <details className="origin-note">
                 <summary className="hint-text" title={originDescription}>
-                  <span>{originDescription}</span>
+                  <span>{originKind === 'Boundary' ? 'Start at the perimeter' : originKind === 'Custom pin' ? 'Start at a map pin' : 'Start at a landmark'}</span>
                   <ChevronDown size={12} aria-hidden="true" />
                 </summary>
+                <p className="hint-text">{originDescription}</p>
               </details>
             </div>
 
@@ -1238,6 +1282,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                         type="button"
                         className="chip-btn"
                         data-active={walkMins === m}
+                        aria-pressed={walkMins === m}
                         onClick={() => onChangeWalkMins(m)}
                       >
                         {m}m
@@ -1271,18 +1316,70 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   />
                 </div>
               )}
+              {lunchMode && (
+                <div className="lunch-panel">
+                  <div className="lunch-grid">
+                    <label className="lunch-field">
+                      <span>Total Break (min)</span>
+                      <input
+                        type="number"
+                        className="lunch-num-input"
+                        min={10}
+                        max={120}
+                        step={5}
+                        value={breakMins}
+                        onChange={(e) =>
+                          onChangeBreakMins(
+                            Math.max(
+                              10,
+                              Math.min(120, Number(e.target.value) || 10),
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <label className="lunch-field">
+                      <span>Order &amp; Eat Dwell (min)</span>
+                      <input
+                        type="number"
+                        className="lunch-num-input"
+                        min={0}
+                        max={90}
+                        step={5}
+                        value={dwellMins}
+                        onChange={(e) =>
+                          onChangeDwellMins(
+                            Math.max(
+                              0,
+                              Math.min(90, Number(e.target.value) || 0),
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="hint-text">
+                    Round-trip formula: max(1, ({breakMins}m break −{' '}
+                    {dwellMins}m dwell) ÷ 2) ={' '}
+                    <strong style={{ color: 'var(--text)' }}>
+                      {effectiveWalkMins} min
+                    </strong>{' '}
+                    each way
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* 3. Secondary Drawer: Ownership, Provenance, Lunch Bell & Barrier Traps */}
+            {/* 3. Secondary Drawer: Ownership, Provenance & Barrier Traps */}
             <div
               className="secondary-drawer-wrap"
-              data-open={secondaryOpen || lunchMode}
+              data-open={secondaryOpen}
             >
               <button
                 type="button"
                 className="secondary-drawer-toggle"
-                aria-expanded={secondaryOpen || lunchMode}
-                data-open={secondaryOpen || lunchMode}
+                aria-expanded={secondaryOpen}
+                data-open={secondaryOpen}
                 data-has-active={secondaryActiveCount > 0 || undefined}
                 onClick={() => setSecondaryOpen((o) => !o)}
               >
@@ -1305,159 +1402,82 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 </span>
               </button>
 
-              {(secondaryOpen || lunchMode) && (
+              {secondaryOpen && (
                 <div className="secondary-drawer-body">
-                  {secondaryOpen && (
-                    <>
-                      <div className="ctrl-block">
-                        <div className="ctrl-header">
-                          <span>Ownership</span>
-                        </div>
-                        <div className="pill-row">
-                          {(
-                            [
-                              ['all', 'All'],
-                              ['indie', 'Not marked as chains'],
-                              ['chain', 'Chains'],
-                            ] as const
-                          ).map(([id, lbl]) => (
-                            <button
-                              key={id}
-                              type="button"
-                              className="chip-btn"
-                              data-active={ownershipMode === id}
-                              aria-pressed={ownershipMode === id}
-                              onClick={() => onChangeOwnership(id)}
-                            >
-                              {lbl}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="ctrl-block">
-                        <div className="ctrl-header">
-                          <span>Data source</span>
-                        </div>
-                        <div className="pill-row">
-                          {(
-                            [
-                              ['all', 'All sources'],
-                              ['osm', 'OSM'],
-                              ['overture', 'Overture'],
-                              ['foursquare', 'Foursquare'],
-                              ['alltheplaces', 'AllThePlaces'],
-                              ['gov', 'Gov'],
-                            ] as const
-                          ).map(([id, lbl]) => (
-                            <button
-                              key={id}
-                              type="button"
-                              className="chip-btn"
-                              data-active={srcFilter === id}
-                              aria-pressed={srcFilter === id}
-                              onClick={() => onChangeSrcFilter(id)}
-                            >
-                              {lbl}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="ctrl-block">
-                        <div className="ctrl-header">
-                          <span>Lunch Bell</span>
-                          <button
-                            type="button"
-                            className="chip-btn"
-                            data-active={lunchMode}
-                            aria-pressed={lunchMode}
-                            onClick={() => onChangeLunchMode(!lunchMode)}
-                          >
-                            <Clock size={11} style={{ flexShrink: 0 }} />
-                            <span>
-                              {lunchMode ? 'Lunch Bell On' : 'Enable Lunch Bell'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {lunchMode && (
-                    <div className="lunch-panel">
-                      <div className="lunch-grid">
-                        <label className="lunch-field">
-                          <span>Total Break (min)</span>
-                          <input
-                            type="number"
-                            className="lunch-num-input"
-                            min={10}
-                            max={120}
-                            step={5}
-                            value={breakMins}
-                            onChange={(e) =>
-                              onChangeBreakMins(
-                                Math.max(
-                                  10,
-                                  Math.min(120, Number(e.target.value) || 10),
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                        <label className="lunch-field">
-                          <span>Order &amp; Eat Dwell (min)</span>
-                          <input
-                            type="number"
-                            className="lunch-num-input"
-                            min={0}
-                            max={90}
-                            step={5}
-                            value={dwellMins}
-                            onChange={(e) =>
-                              onChangeDwellMins(
-                                Math.max(
-                                  0,
-                                  Math.min(90, Number(e.target.value) || 0),
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                      </div>
-                      <div className="hint-text">
-                        Round-trip formula: max(1, ({breakMins}m break −{' '}
-                        {dwellMins}m dwell) ÷ 2) ={' '}
-                        <strong style={{ color: 'var(--text)' }}>
-                          {effectiveWalkMins} min
-                        </strong>{' '}
-                        each way
-                      </div>
+                  <div className="ctrl-block">
+                    <div className="ctrl-header">
+                      <span>Ownership</span>
                     </div>
-                  )}
+                    <div className="pill-row">
+                      {(
+                        [
+                          ['all', 'All'],
+                          ['indie', 'Not marked as chains'],
+                          ['chain', 'Chains'],
+                        ] as const
+                      ).map(([id, lbl]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className="chip-btn"
+                          data-active={ownershipMode === id}
+                          aria-pressed={ownershipMode === id}
+                          onClick={() => onChangeOwnership(id)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                  {secondaryOpen && (
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        fontSize: 11.5,
-                        color: 'var(--text-secondary)',
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={showCircle}
-                        onChange={(e) => onChangeShowCircle(e.target.checked)}
-                        style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
-                      />
-                      <span>Show straight-line reach &amp; barriers</span>
-                    </label>
-                  )}
+                  <div className="ctrl-block">
+                    <div className="ctrl-header">
+                      <span>Data source</span>
+                    </div>
+                    <div className="pill-row">
+                      {(
+                        [
+                          ['all', 'All sources'],
+                          ['osm', 'OSM'],
+                          ['overture', 'Overture'],
+                          ['foursquare', 'Foursquare'],
+                          ['alltheplaces', 'AllThePlaces'],
+                          ['gov', 'Gov'],
+                        ] as const
+                      ).map(([id, lbl]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className="chip-btn"
+                          data-active={srcFilter === id}
+                          aria-pressed={srcFilter === id}
+                          onClick={() => onChangeSrcFilter(id)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      fontSize: 11.5,
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showCircle}
+                      onChange={(e) => onChangeShowCircle(e.target.checked)}
+                      style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
+                    />
+                    <span>Show straight-line reach &amp; barriers</span>
+                  </label>
                 </div>
               )}
             </div>
@@ -1515,155 +1535,18 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             </div>
           )}
 
-          {directoryItems.slice(0, renderedCount).map((item) => {
-            const p = item.poi;
-            const isSelected = selectedPoiId === p.id;
-            const isTrap = item.crowTrap && !item.reachable;
-            const dotColor = isTrap
-              ? 'var(--poi-trap)'
-              : p.cat === 'strict'
-                ? 'var(--poi-strict)'
-                : 'var(--poi-broad)';
-
-            const typeLabel = getTypeByCode(p.t)?.label;
-            const metaParts: string[] = [];
-            if (p.addr) metaParts.push(p.addr);
-            if (p.cuisine) {
-              metaParts.push(
-                p.cuisine.replace(/;/g, ', ').replace(/_/g, ' '),
-              );
-            } else if (typeLabel) {
-              metaParts.push(typeLabel);
-            } else if (p.tag) {
-              metaParts.push(
-                p.tag.replace(/^amenity=/, '').replace(/^shop=/, ''),
-              );
-            }
-
-            const restoreRoute = () => {
-              const lockedId = selectedPoiIdRef.current;
-              if (lockedId && routingState) {
-                const locked = routingState.evalPois.find(
-                  (x) => x.poi.id === lockedId,
-                );
-                drawRoute(locked ?? null);
-              } else {
-                drawRoute(null);
-              }
-            };
-
-            const selectPoiRow = () => {
-              selectedPoiIdRef.current = p.id;
-              setSelectedPoiId(p.id);
-              drawRoute(item);
-              if (
-                typeof window !== 'undefined' &&
-                window.innerWidth <= 960 &&
-                mobilePane === 'list'
-              ) {
-                setMobilePane('split');
-                requestAnimationFrame(() => {
-                  mapRef.current?.invalidateSize({ pan: false });
-                  mapRef.current?.panTo([p.lat, p.lon], { animate: true });
-                });
-              } else {
-                mapRef.current?.panTo([p.lat, p.lon], { animate: true });
-              }
-            };
-
-            return (
-              <div
-                key={p.id}
-                role="button"
-                tabIndex={0}
-                className="poi-item"
-                data-selected={isSelected}
-                onMouseEnter={() => drawRoute(item)}
-                onMouseLeave={restoreRoute}
-                onFocus={() => drawRoute(item)}
-                onBlur={restoreRoute}
-                onClick={selectPoiRow}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    selectPoiRow();
-                  }
-                }}
-              >
-                <div className="poi-item-left">
-                  <div className="poi-title-line">
-                    <span
-                      className="poi-dot"
-                      style={{ background: dotColor }}
-                    />
-                    <span className="poi-title">{p.name}</span>
-                    <span className="own-tag">
-                      {p.ch === 1 ? 'Chain' : 'Not marked as chain'}
-                    </span>
-                    {Boolean(p.dining) && (
-                      <span className="own-tag">Campus Dining</span>
-                    )}
-                  </div>
-                  <div className="poi-subline">
-                    {metaParts.join(' · ') ||
-                      typeLabel ||
-                      (p.cat === 'strict' ? 'Restaurant' : 'Cafe / Bakery')}
-                  </div>
-                  <div className="src-row">
-                    {p.src.map((s) => (
-                      <span key={s} className="src-pill">
-                        {SRC_SHORT[s] ?? s}
-                      </span>
-                    ))}
-                  </div>
-                  {isSelected && (
-                    <div className="poi-selected-actions">
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.addr ?? ''}`.trim())}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-sm"
-                        style={{ textDecoration: 'none' }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <ExternalLink size={11} />
-                        <span>Open in Maps</span>
-                      </a>
-                      <Button
-                        type="button"
-
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectedPoiIdRef.current = null;
-                          setSelectedPoiId(null);
-                          drawRoute(null);
-                        }}
-                      >
-                        <X size={11} />
-                        <span>Clear route</span>
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="poi-item-right">
-                  <div
-                    className="poi-mins"
-                    data-trap={isTrap || undefined}
-                    style={
-                      isTrap ? { color: 'var(--poi-trap-text)' } : undefined
-                    }
-                  >
-                    {item.walkMin.toFixed(1)} min
-                  </div>
-                  <div className="poi-meters">
-                    {Math.round(item.walkDistM)} m
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {directoryItems.slice(0, renderedCount).map(item => (
+            <ExplorerDestinationRow
+              key={item.poi.id}
+              item={item}
+              selected={selectedPoiId === item.poi.id}
+              rowRef={selectedPoiId === item.poi.id ? selectedRowRef : undefined}
+              onPreview={drawRoute}
+              onRestore={restoreLockedRoute}
+              onSelect={selectPoiRow}
+              onClear={clearRoute}
+            />
+          ))}
 
           {directoryItems.length > renderedCount && (
             <button
@@ -1703,24 +1586,30 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               : 'Click map to set walking start'}
           </div>
 
-          <div className="basemap-Dock" role="group" aria-label="Basemap style">
-            {(
-              [
-                ['dark', 'Dark'],
-                ['streets', 'Streets'],
-                ['satellite', 'Satellite'],
-              ] as const
-            ).map(([id, lbl]) => (
-              <button
-                key={id}
-                type="button"
-                className="basemap-btn"
-                data-active={basemap === id}
-                onClick={() => setBasemap(id)}
-              >
-                {lbl}
-              </button>
-            ))}
+          <div className="explorer-map-actions">
+            <button type="button" className="explorer-fit-btn" aria-label="Fit current walking area" title="Fit current walking area" disabled={!routingState} onClick={() => fitCurrentWalkRef.current?.()}>
+              <Focus size={15} /><span>Fit walk</span>
+            </button>
+            <div className="basemap-Dock" role="group" aria-label="Basemap style">
+              {(
+                [
+                  ['dark', 'Dark'],
+                  ['streets', 'Streets'],
+                  ['satellite', 'Satellite'],
+                ] as const
+              ).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="basemap-btn"
+                  data-active={basemap === id}
+                  aria-pressed={basemap === id}
+                  onClick={() => setBasemap(id)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1741,6 +1630,24 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </div>}
 
         <div ref={mapHostRef} className="leaflet-host" />
+
+        {routingState && (
+          <div className="explorer-map-context">
+            <div aria-live="polite">
+              <strong>{selectedPoi ? selectedPoi.poi.name : routingState.origin.label}</strong>
+              <span>{selectedPoi
+                ? Number.isFinite(selectedPoi.walkMin) ? `${selectedPoi.walkMin.toFixed(1)} min \u00b7 ${Math.round(selectedPoi.walkDistM)} m` : 'No route in available graph'
+                : `${originKind} \u00b7 ${effectiveWalkMins} min walk`}</span>
+            </div>
+            {selectedPoi && <div className="explorer-context-actions">
+              <Button onClick={() => {
+                setReveal({ id: selectedPoi.poi.id, focus: true });
+                setMobilePane('list');
+              }}>Show in list</Button>
+              <Button onClick={clearRoute} aria-label="Clear route"><X size={13} /></Button>
+            </div>}
+          </div>
+        )}
 
         <button
           type="button"

@@ -97,3 +97,61 @@ test('omitted zero domains retain valid Explorer and Rankings results for All ty
   await expect(cell('Fixture Positive')).toHaveText('2');
   await expect(cell('Fixture Missing')).toHaveText('—');
 });
+
+test('Explorer keyboard route actions and mobile map context retain the selected destination', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
+  const row = page.locator('.poi-item').first();
+  const select = row.locator('.poi-item-select');
+  await expect(select).toBeVisible();
+  const name = await row.locator('.poi-title').innerText();
+  await select.focus();
+  await page.keyboard.press('Enter');
+  await expect(select).toHaveAttribute('aria-pressed', 'true');
+  await expect(select.locator('button, a')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await expect(page.locator('.explorer-map-context')).toContainText(name);
+  await page.getByRole('button', { name: 'Show in list' }).click();
+  await expect(select).toBeFocused();
+  await expect(select).toHaveAttribute('aria-pressed', 'true');
+  await row.getByRole('button', { name: 'Clear route' }).click();
+  await expect(select).toBeFocused();
+  await expect(select).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Fit walk restores current framing without changing the walking query', async ({ page }) => {
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
+  const fit = page.getByRole('button', { name: 'Fit current walking area' });
+  await expect(fit).toBeEnabled();
+  const map = page.locator('.leaflet-host');
+  const zoom = page.locator('.leaflet-control-zoom-out');
+  const tileZoom = () => map.locator('.leaflet-tile-container').last().evaluate(el => (el as HTMLElement).style.transform);
+  const initial = await tileZoom();
+  await zoom.click();
+  await expect.poll(tileZoom).not.toBe(initial);
+  await page.getByRole('button', { name: '5m', exact: true }).click();
+  const manual = await tileZoom();
+  const before = page.url();
+  const count = await page.locator('.kpi-hero-num').innerText();
+  await fit.click();
+  await expect.poll(tileZoom).not.toBe(manual);
+  expect(page.url()).toBe(before);
+  await expect(page.locator('.kpi-hero-num')).toHaveText(count);
+});
+
+test('Lunch Bell inputs stay with the primary budget rather than the advanced filter drawer', async ({ page }) => {
+  await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10');
+  await expect(page.locator('.poi-item').first()).toBeVisible();
+  const lunch = page.getByRole('button', { name: 'Lunch Bell', exact: true });
+  await lunch.click();
+  await expect(lunch).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Total Break (min)')).toBeVisible();
+  const filters = page.getByRole('button', { name: 'More filters' });
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await filters.click();
+  await expect(page.getByText('Show straight-line reach & barriers')).toBeVisible();
+  await filters.click();
+  await expect(page.getByLabel('Total Break (min)')).toBeVisible();
+  await lunch.click();
+  await expect(page.getByLabel('Total Break (min)')).toHaveCount(0);
+});
