@@ -1,0 +1,26 @@
+{
+  "foursquare": [
+    {
+      "id": "fsq_test_lac_1",
+      "fsq_place_id": "fsq_test_lac_1",
+      "name": "Apex Fitness Gym",
+      "lat": 42.370799999999996,
+      "lon": -72.5175,
+      "primary_category": "Gym",
+      "fsq_category_labels": [
+        "Fitness and Recreation > Gym"
+      ],
+      "is_recommended_active": true
+    }
+  ],
+  "alltheplaces": [
+    {
+      "id": "atp_test_lac_1",
+      "name": "Subway",
+      "brand": "Subway",
+      "lat": 42.369499999999995,
+      "lon": -72.5165,
+      "amenity": "fast_food"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "test_lac",
+    "name": "Test College",
+    "short_name": "Test LAC",
+    "city": "Amherst",
+    "state": "MA",
+    "lat": 42.37,
+    "lon": -72.517,
+    "group": "Top 50",
+    "usnews_rank": 2,
+    "ug_enrollment": 1800,
+    "control": "Private",
+    "county_rels": [
+      "1880157"
+    ],
+    "collection": "liberal_arts"
+  }
+]

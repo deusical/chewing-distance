@@ -1,0 +1,121 @@
+{
+  "id": "test_hs",
+  "ways": [
+    {
+      "w": "w1",
+      "hw": "residential",
+      "wkt": "LINESTRING(-122.48600 37.73000, -122.48300 37.73000, -122.48000 37.73000)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w2",
+      "hw": "footway",
+      "wkt": "LINESTRING(-122.48300 37.72700, -122.48300 37.73000, -122.48300 37.73300)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w3",
+      "hw": "pedestrian",
+      "wkt": "LINESTRING(-122.48500 37.72800, -122.48300 37.73000, -122.48100 37.73200)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    }
+  ],
+  "osm_pois": [
+    {
+      "osm_id": "n20",
+      "lat": 37.7301,
+      "lon": -122.4829,
+      "name": "Sunset Bakery",
+      "shop": "bakery",
+      "primary_tag": "shop=bakery"
+    },
+    {
+      "osm_id": "n21",
+      "lat": 37.7308,
+      "lon": -122.482,
+      "name": "19th Ave Muni",
+      "highway": "bus_stop",
+      "primary_tag": "highway=bus_stop"
+    }
+  ],
+  "polygon": {
+    "wkt": "POLYGON((-122.484 37.729, -122.482 37.729, -122.482 37.731, -122.484 37.731, -122.484 37.729))",
+    "rings": [
+      [
+        [
+          37.729,
+          -122.484
+        ],
+        [
+          37.729,
+          -122.482
+        ],
+        [
+          37.731,
+          -122.482
+        ],
+        [
+          37.731,
+          -122.484
+        ],
+        [
+          37.729,
+          -122.484
+        ]
+      ]
+    ],
+    "osm_id": "way/777"
+  },
+  "border_origins": [
+    {
+      "id": "test_hs_campus",
+      "label": "Test HS Campus Border",
+      "short_label": "Campus Border",
+      "description": "School campus perimeter",
+      "osm_id": "way/777",
+      "mode": "open_perimeter",
+      "snap_buffer_m": 25.0,
+      "rings": [
+        [
+          [
+            37.729,
+            -122.484
+          ],
+          [
+            37.729,
+            -122.482
+          ],
+          [
+            37.731,
+            -122.482
+          ],
+          [
+            37.731,
+            -122.484
+          ],
+          [
+            37.729,
+            -122.484
+          ]
+        ]
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "test_hs_entrance",
+      "label": "Main Entrance",
+      "short_label": "Main Entrance",
+      "description": "Main Entrance",
+      "lat": 37.73,
+      "lon": -122.483
+    }
+  ],
+  "context_lines": []
+}

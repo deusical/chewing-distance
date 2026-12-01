@@ -1,0 +1,61 @@
+{
+  "id": "test_lac",
+  "ways": [
+    {
+      "w": "w1",
+      "hw": "residential",
+      "wkt": "LINESTRING(-72.52000 42.37000, -72.51700 42.37000, -72.51400 42.37000)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w2",
+      "hw": "footway",
+      "wkt": "LINESTRING(-72.51700 42.36700, -72.51700 42.37000, -72.51700 42.37300)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w3",
+      "hw": "pedestrian",
+      "wkt": "LINESTRING(-72.51900 42.36800, -72.51700 42.37000, -72.51500 42.37200)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    }
+  ],
+  "osm_pois": [
+    {
+      "osm_id": "n10",
+      "lat": 42.3701,
+      "lon": -72.5169,
+      "name": "College Diner",
+      "amenity": "restaurant",
+      "primary_tag": "amenity=restaurant"
+    },
+    {
+      "osm_id": "n11",
+      "lat": 42.3705,
+      "lon": -72.516,
+      "name": "Frost Library",
+      "amenity": "library",
+      "primary_tag": "amenity=library"
+    }
+  ],
+  "border_wkt": "POLYGON((-72.518 42.369, -72.516 42.369, -72.516 42.371, -72.518 42.371, -72.518 42.369))",
+  "border_osm_id": "relation/888",
+  "border_desc": "Academic core perimeter around Test LAC",
+  "border_mode": "open_perimeter",
+  "presets_spec": [
+    {
+      "id": "test_lac_center",
+      "label": "LAC Quad",
+      "short_label": "Quad",
+      "description": "Main Quad",
+      "lat": 42.37,
+      "lon": -72.517
+    }
+  ]
+}

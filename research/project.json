@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "chewing-distance-coverage",
+  "lanes": 1,
+  "command": [
+    "python",
+    "adapter.py"
+  ],
+  "profiles": "systematic"
+}

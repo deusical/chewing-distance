@@ -1,0 +1,19 @@
+[
+  {
+    "id": "test_univ",
+    "name": "Test University",
+    "short_name": "Test U",
+    "city": "Berkeley",
+    "state": "CA",
+    "lat": 37.872,
+    "lon": -122.259,
+    "group": "Top 50",
+    "usnews_rank": 10,
+    "ug_enrollment": 20000,
+    "control": "Public",
+    "county_rels": [
+      "396499"
+    ],
+    "collection": "universities"
+  }
+]

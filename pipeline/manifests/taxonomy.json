@@ -1,0 +1,984 @@
+{
+  "schema_version": "1.0",
+  "description": "Chewing Distance canonical 3-level walkability POI taxonomy (Domain -> Group -> Type) with compact integer codes (100..799) and v2 legacy compatibility.",
+  "legacy_aliases": {
+    "broad": "food",
+    "strict": "food.meals"
+  },
+  "domains": [
+    {
+      "domain": "food",
+      "domain_code": 1,
+      "code_range": [100, 199],
+      "label": "Food & Drink",
+      "ghost_suppression_scope": "food",
+      "groups": [
+        {
+          "group": "meals",
+          "path": "food.meals",
+          "label": "Meals & Restaurants",
+          "types": [
+            {
+              "code": 101,
+              "type": "sit_down_restaurant",
+              "path": "food.meals.sit_down_restaurant",
+              "domain": "food",
+              "group": "meals",
+              "label": "Sit-Down & American Restaurant",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 102,
+              "type": "fast_food",
+              "path": "food.meals.fast_food",
+              "domain": "food",
+              "group": "meals",
+              "label": "Fast Food",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 103,
+              "type": "diner",
+              "path": "food.meals.diner",
+              "domain": "food",
+              "group": "meals",
+              "label": "Diner",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 104,
+              "type": "breakfast_brunch",
+              "path": "food.meals.breakfast_brunch",
+              "domain": "food",
+              "group": "meals",
+              "label": "Breakfast & Brunch",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 105,
+              "type": "deli_sandwiches",
+              "path": "food.meals.deli_sandwiches",
+              "domain": "food",
+              "group": "meals",
+              "label": "Deli & Sandwiches",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 106,
+              "type": "pizza",
+              "path": "food.meals.pizza",
+              "domain": "food",
+              "group": "meals",
+              "label": "Pizza",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 107,
+              "type": "burgers",
+              "path": "food.meals.burgers",
+              "domain": "food",
+              "group": "meals",
+              "label": "Burgers & Hot Dogs",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 108,
+              "type": "chicken_wings",
+              "path": "food.meals.chicken_wings",
+              "domain": "food",
+              "group": "meals",
+              "label": "Fried Chicken & Wings",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 109,
+              "type": "mexican_tacos",
+              "path": "food.meals.mexican_tacos",
+              "domain": "food",
+              "group": "meals",
+              "label": "Mexican, Tacos & Tex-Mex",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 110,
+              "type": "latin_caribbean",
+              "path": "food.meals.latin_caribbean",
+              "domain": "food",
+              "group": "meals",
+              "label": "Latin American & Caribbean",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 111,
+              "type": "chinese",
+              "path": "food.meals.chinese",
+              "domain": "food",
+              "group": "meals",
+              "label": "Chinese, Dim Sum & Taiwanese",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 112,
+              "type": "japanese_sushi",
+              "path": "food.meals.japanese_sushi",
+              "domain": "food",
+              "group": "meals",
+              "label": "Japanese & Sushi",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 113,
+              "type": "ramen_noodles",
+              "path": "food.meals.ramen_noodles",
+              "domain": "food",
+              "group": "meals",
+              "label": "Ramen & Noodle House",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 114,
+              "type": "korean",
+              "path": "food.meals.korean",
+              "domain": "food",
+              "group": "meals",
+              "label": "Korean & K-BBQ",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 115,
+              "type": "asian_fusion",
+              "path": "food.meals.asian_fusion",
+              "domain": "food",
+              "group": "meals",
+              "label": "East Asian & Pan-Asian Fusion",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 116,
+              "type": "thai",
+              "path": "food.meals.thai",
+              "domain": "food",
+              "group": "meals",
+              "label": "Thai",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 117,
+              "type": "vietnamese",
+              "path": "food.meals.vietnamese",
+              "domain": "food",
+              "group": "meals",
+              "label": "Vietnamese & Pho",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 118,
+              "type": "southeast_asian",
+              "path": "food.meals.southeast_asian",
+              "domain": "food",
+              "group": "meals",
+              "label": "Southeast Asian & Filipino",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 119,
+              "type": "south_asian",
+              "path": "food.meals.south_asian",
+              "domain": "food",
+              "group": "meals",
+              "label": "Indian & South Asian",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 120,
+              "type": "mediterranean",
+              "path": "food.meals.mediterranean",
+              "domain": "food",
+              "group": "meals",
+              "label": "Mediterranean & Greek",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 121,
+              "type": "middle_eastern_halal",
+              "path": "food.meals.middle_eastern_halal",
+              "domain": "food",
+              "group": "meals",
+              "label": "Middle Eastern, Halal & Shawarma",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 122,
+              "type": "italian",
+              "path": "food.meals.italian",
+              "domain": "food",
+              "group": "meals",
+              "label": "Italian",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 123,
+              "type": "european",
+              "path": "food.meals.european",
+              "domain": "food",
+              "group": "meals",
+              "label": "French, Spanish & European",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 124,
+              "type": "bbq_southern",
+              "path": "food.meals.bbq_southern",
+              "domain": "food",
+              "group": "meals",
+              "label": "BBQ, Southern & Soul Food",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 125,
+              "type": "seafood",
+              "path": "food.meals.seafood",
+              "domain": "food",
+              "group": "meals",
+              "label": "Seafood",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 126,
+              "type": "steakhouse_grill",
+              "path": "food.meals.steakhouse_grill",
+              "domain": "food",
+              "group": "meals",
+              "label": "Steakhouse, Gastropub & Grill",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 127,
+              "type": "salads_bowls_vegan",
+              "path": "food.meals.salads_bowls_vegan",
+              "domain": "food",
+              "group": "meals",
+              "label": "Salads, Poke, Bowls & Plant-Based",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 128,
+              "type": "african_ethiopian",
+              "path": "food.meals.african_ethiopian",
+              "domain": "food",
+              "group": "meals",
+              "label": "African & Ethiopian",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 129,
+              "type": "food_court",
+              "path": "food.meals.food_court",
+              "domain": "food",
+              "group": "meals",
+              "label": "Food Court & Dining Hall",
+              "legacy_cat": "strict"
+            },
+            {
+              "code": 130,
+              "type": "food_truck",
+              "path": "food.meals.food_truck",
+              "domain": "food",
+              "group": "meals",
+              "label": "Food Truck & Street Stand",
+              "legacy_cat": "strict"
+            }
+          ]
+        },
+        {
+          "group": "coffee",
+          "path": "food.coffee",
+          "label": "Coffee & Cafes",
+          "types": [
+            {
+              "code": 140,
+              "type": "coffee_shop",
+              "path": "food.coffee.coffee_shop",
+              "domain": "food",
+              "group": "coffee",
+              "label": "Coffee Shop",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 141,
+              "type": "espresso_roaster",
+              "path": "food.coffee.espresso_roaster",
+              "domain": "food",
+              "group": "coffee",
+              "label": "Espresso Bar & Coffee Roaster",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 142,
+              "type": "study_cafe",
+              "path": "food.coffee.study_cafe",
+              "domain": "food",
+              "group": "coffee",
+              "label": "Cafe & Study Cafe",
+              "legacy_cat": "broad"
+            }
+          ]
+        },
+        {
+          "group": "boba",
+          "path": "food.boba",
+          "label": "Boba & Tea",
+          "types": [
+            {
+              "code": 150,
+              "type": "bubble_tea",
+              "path": "food.boba.bubble_tea",
+              "domain": "food",
+              "group": "boba",
+              "label": "Bubble Tea & Boba",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 151,
+              "type": "tea_house",
+              "path": "food.boba.tea_house",
+              "domain": "food",
+              "group": "boba",
+              "label": "Tea House & Matcha Room",
+              "legacy_cat": "broad"
+            }
+          ]
+        },
+        {
+          "group": "sweet",
+          "path": "food.sweet",
+          "label": "Bakeries, Sweets & Smoothies",
+          "types": [
+            {
+              "code": 160,
+              "type": "bakery",
+              "path": "food.sweet.bakery",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Bakery & Bagels",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 161,
+              "type": "patisserie",
+              "path": "food.sweet.patisserie",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Patisserie & Cake Shop",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 162,
+              "type": "ice_cream_gelato",
+              "path": "food.sweet.ice_cream_gelato",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Ice Cream & Gelato",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 163,
+              "type": "frozen_yogurt",
+              "path": "food.sweet.frozen_yogurt",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Frozen Yogurt & Shaved Ice",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 164,
+              "type": "donuts",
+              "path": "food.sweet.donuts",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Donuts",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 165,
+              "type": "cookies_cupcakes",
+              "path": "food.sweet.cookies_cupcakes",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Cookies & Cupcakes",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 166,
+              "type": "juice_smoothie",
+              "path": "food.sweet.juice_smoothie",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Juice, Smoothie & Acai Bar",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 167,
+              "type": "dessert_creperie",
+              "path": "food.sweet.dessert_creperie",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Desserts, Creperie & Pretzels",
+              "legacy_cat": "broad"
+            },
+            {
+              "code": 168,
+              "type": "chocolate_candy",
+              "path": "food.sweet.chocolate_candy",
+              "domain": "food",
+              "group": "sweet",
+              "label": "Chocolate & Confectionery",
+              "legacy_cat": "broad"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "grocery",
+      "domain_code": 2,
+      "code_range": [200, 299],
+      "label": "Grocery & Markets",
+      "ghost_suppression_scope": "grocery",
+      "groups": [
+        {
+          "group": "supermarket",
+          "path": "grocery.supermarket",
+          "label": "Full-Line Supermarkets",
+          "types": [
+            {
+              "code": 201,
+              "type": "supermarket",
+              "path": "grocery.supermarket.supermarket",
+              "domain": "grocery",
+              "group": "supermarket",
+              "label": "Full-Line Supermarket",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "specialty",
+          "path": "grocery.specialty",
+          "label": "Specialty & Ethnic Markets",
+          "types": [
+            {
+              "code": 210,
+              "type": "asian_supermarket",
+              "path": "grocery.specialty.asian_supermarket",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Asian Supermarket & Grocer",
+              "legacy_cat": null
+            },
+            {
+              "code": 211,
+              "type": "latino_market",
+              "path": "grocery.specialty.latino_market",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Latino Market & Carniceria",
+              "legacy_cat": null
+            },
+            {
+              "code": 212,
+              "type": "indian_grocer",
+              "path": "grocery.specialty.indian_grocer",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "South Asian & Indian Grocer",
+              "legacy_cat": null
+            },
+            {
+              "code": 213,
+              "type": "organic_health_market",
+              "path": "grocery.specialty.organic_health_market",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Organic, Co-op & Natural Market",
+              "legacy_cat": null
+            },
+            {
+              "code": 214,
+              "type": "farmers_market",
+              "path": "grocery.specialty.farmers_market",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Farmers Market & Produce",
+              "legacy_cat": null
+            },
+            {
+              "code": 215,
+              "type": "butcher_seafood_bakery_market",
+              "path": "grocery.specialty.butcher_seafood_bakery_market",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Butcher, Fishmonger, Cheese & Specialty Food",
+              "legacy_cat": null
+            },
+            {
+              "code": 216,
+              "type": "international_halal_market",
+              "path": "grocery.specialty.international_halal_market",
+              "domain": "grocery",
+              "group": "specialty",
+              "label": "Middle Eastern, Halal & International Grocer",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "convenience",
+          "path": "grocery.convenience",
+          "label": "Convenience & Corner Stores",
+          "types": [
+            {
+              "code": 220,
+              "type": "convenience_store",
+              "path": "grocery.convenience.convenience_store",
+              "domain": "grocery",
+              "group": "convenience",
+              "label": "Convenience Store",
+              "legacy_cat": null
+            },
+            {
+              "code": 221,
+              "type": "bodega_corner_store",
+              "path": "grocery.convenience.bodega_corner_store",
+              "domain": "grocery",
+              "group": "convenience",
+              "label": "Bodega & Corner Market",
+              "legacy_cat": null
+            },
+            {
+              "code": 222,
+              "type": "gas_station_mart",
+              "path": "grocery.convenience.gas_station_mart",
+              "domain": "grocery",
+              "group": "convenience",
+              "label": "Gas Station & Fuel Mart",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "health",
+      "domain_code": 3,
+      "code_range": [300, 399],
+      "label": "Health & Pharmacy",
+      "ghost_suppression_scope": null,
+      "groups": [
+        {
+          "group": "pharmacy",
+          "path": "health.pharmacy",
+          "label": "Pharmacies & Drugstores",
+          "types": [
+            {
+              "code": 301,
+              "type": "pharmacy_drugstore",
+              "path": "health.pharmacy.pharmacy_drugstore",
+              "domain": "health",
+              "group": "pharmacy",
+              "label": "Pharmacy & Drugstore",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "care",
+          "path": "health.care",
+          "label": "Urgent Care, Campus Clinics & Optical",
+          "types": [
+            {
+              "code": 310,
+              "type": "urgent_care",
+              "path": "health.care.urgent_care",
+              "domain": "health",
+              "group": "care",
+              "label": "Urgent Care & Walk-In Clinic",
+              "legacy_cat": null
+            },
+            {
+              "code": 311,
+              "type": "campus_health_clinic",
+              "path": "health.care.campus_health_clinic",
+              "domain": "health",
+              "group": "care",
+              "label": "Campus Health & Community Clinic",
+              "legacy_cat": null
+            },
+            {
+              "code": 312,
+              "type": "optician",
+              "path": "health.care.optician",
+              "domain": "health",
+              "group": "care",
+              "label": "Optician & Eyewear",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "transit",
+      "domain_code": 4,
+      "code_range": [400, 499],
+      "label": "Public Transit & Micromobility",
+      "ghost_suppression_scope": null,
+      "groups": [
+        {
+          "group": "rail",
+          "path": "transit.rail",
+          "label": "Subway, Light Rail & Commuter Rail",
+          "types": [
+            {
+              "code": 401,
+              "type": "subway_metro_station",
+              "path": "transit.rail.subway_metro_station",
+              "domain": "transit",
+              "group": "rail",
+              "label": "Subway & Metro Station",
+              "legacy_cat": null
+            },
+            {
+              "code": 402,
+              "type": "light_rail_tram",
+              "path": "transit.rail.light_rail_tram",
+              "domain": "transit",
+              "group": "rail",
+              "label": "Light Rail, Tram & Streetcar",
+              "legacy_cat": null
+            },
+            {
+              "code": 403,
+              "type": "commuter_amtrak_rail",
+              "path": "transit.rail.commuter_amtrak_rail",
+              "domain": "transit",
+              "group": "rail",
+              "label": "Commuter & Intercity Rail Station",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "bus",
+          "path": "transit.bus",
+          "label": "Bus & Campus Shuttles",
+          "types": [
+            {
+              "code": 410,
+              "type": "bus_rapid_transit_hub",
+              "path": "transit.bus.bus_rapid_transit_hub",
+              "domain": "transit",
+              "group": "bus",
+              "label": "Transit Center, Bus Station & BRT Hub",
+              "legacy_cat": null
+            },
+            {
+              "code": 411,
+              "type": "bus_stop",
+              "path": "transit.bus.bus_stop",
+              "domain": "transit",
+              "group": "bus",
+              "label": "Bus Stop",
+              "legacy_cat": null
+            },
+            {
+              "code": 412,
+              "type": "campus_shuttle_stop",
+              "path": "transit.bus.campus_shuttle_stop",
+              "domain": "transit",
+              "group": "bus",
+              "label": "Campus Shuttle & SafeRide Stop",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "micromobility",
+          "path": "transit.micromobility",
+          "label": "Bikeshare & Ferries",
+          "types": [
+            {
+              "code": 420,
+              "type": "bikeshare_dock",
+              "path": "transit.micromobility.bikeshare_dock",
+              "domain": "transit",
+              "group": "micromobility",
+              "label": "Bikeshare & Scooter Dock",
+              "legacy_cat": null
+            },
+            {
+              "code": 421,
+              "type": "ferry_terminal",
+              "path": "transit.micromobility.ferry_terminal",
+              "domain": "transit",
+              "group": "micromobility",
+              "label": "Ferry Terminal & Water Taxi",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "third_places",
+      "domain_code": 5,
+      "code_range": [500, 599],
+      "label": "Third Places, Culture & Nightlife",
+      "ghost_suppression_scope": "third_places",
+      "groups": [
+        {
+          "group": "study_culture",
+          "path": "third_places.study_culture",
+          "label": "Libraries, Bookstores & Museums",
+          "types": [
+            {
+              "code": 501,
+              "type": "public_library",
+              "path": "third_places.study_culture.public_library",
+              "domain": "third_places",
+              "group": "study_culture",
+              "label": "Public Library",
+              "legacy_cat": null
+            },
+            {
+              "code": 502,
+              "type": "campus_library",
+              "path": "third_places.study_culture.campus_library",
+              "domain": "third_places",
+              "group": "study_culture",
+              "label": "Campus & Academic Library",
+              "legacy_cat": null
+            },
+            {
+              "code": 503,
+              "type": "bookstore",
+              "path": "third_places.study_culture.bookstore",
+              "domain": "third_places",
+              "group": "study_culture",
+              "label": "Bookstore & Comic Shop",
+              "legacy_cat": null
+            },
+            {
+              "code": 504,
+              "type": "museum_gallery",
+              "path": "third_places.study_culture.museum_gallery",
+              "domain": "third_places",
+              "group": "study_culture",
+              "label": "Museum, Art Gallery & Cultural Center",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "outdoors",
+          "path": "third_places.outdoors",
+          "label": "Parks, Trails & Plazas",
+          "types": [
+            {
+              "code": 510,
+              "type": "park_green",
+              "path": "third_places.outdoors.park_green",
+              "domain": "third_places",
+              "group": "outdoors",
+              "label": "Park, Garden & Green",
+              "legacy_cat": null
+            },
+            {
+              "code": 511,
+              "type": "trailhead_waterfront",
+              "path": "third_places.outdoors.trailhead_waterfront",
+              "domain": "third_places",
+              "group": "outdoors",
+              "label": "Trailhead, Beach & Waterfront",
+              "legacy_cat": null
+            },
+            {
+              "code": 512,
+              "type": "plaza_quad",
+              "path": "third_places.outdoors.plaza_quad",
+              "domain": "third_places",
+              "group": "outdoors",
+              "label": "Public Plaza, Quad & Student Commons",
+              "legacy_cat": null
+            }
+          ]
+        },
+        {
+          "group": "entertainment",
+          "path": "third_places.entertainment",
+          "label": "Cinema, Games, Music & Nightlife",
+          "types": [
+            {
+              "code": 520,
+              "type": "movie_theater",
+              "path": "third_places.entertainment.movie_theater",
+              "domain": "third_places",
+              "group": "entertainment",
+              "label": "Movie Theater & Indie Cinema",
+              "legacy_cat": null
+            },
+            {
+              "code": 521,
+              "type": "arcade_bowling_billiards",
+              "path": "third_places.entertainment.arcade_bowling_billiards",
+              "domain": "third_places",
+              "group": "entertainment",
+              "label": "Arcade, Bowling, Billiards & Board Games",
+              "legacy_cat": null
+            },
+            {
+              "code": 522,
+              "type": "live_music_venue",
+              "path": "third_places.entertainment.live_music_venue",
+              "domain": "third_places",
+              "group": "entertainment",
+              "label": "Live Music, Theater & Comedy Venue",
+              "legacy_cat": null
+            },
+            {
+              "code": 523,
+              "type": "bar_pub_nightlife",
+              "path": "third_places.entertainment.bar_pub_nightlife",
+              "domain": "third_places",
+              "group": "entertainment",
+              "label": "Bar, Pub, Brewery & Nightlife",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "fitness",
+      "domain_code": 6,
+      "code_range": [600, 699],
+      "label": "Fitness & Recreation",
+      "ghost_suppression_scope": "fitness",
+      "groups": [
+        {
+          "group": "gym",
+          "path": "fitness.gym",
+          "label": "Gyms, Studios & Recreation Centers",
+          "types": [
+            {
+              "code": 601,
+              "type": "fitness_center_gym",
+              "path": "fitness.gym.fitness_center_gym",
+              "domain": "fitness",
+              "group": "gym",
+              "label": "Gym & Fitness Center",
+              "legacy_cat": null
+            },
+            {
+              "code": 602,
+              "type": "climbing_gym",
+              "path": "fitness.gym.climbing_gym",
+              "domain": "fitness",
+              "group": "gym",
+              "label": "Climbing & Bouldering Gym",
+              "legacy_cat": null
+            },
+            {
+              "code": 603,
+              "type": "yoga_pilates_studio",
+              "path": "fitness.gym.yoga_pilates_studio",
+              "domain": "fitness",
+              "group": "gym",
+              "label": "Yoga, Pilates, Spin & Barre Studio",
+              "legacy_cat": null
+            },
+            {
+              "code": 604,
+              "type": "swimming_recreation_center",
+              "path": "fitness.gym.swimming_recreation_center",
+              "domain": "fitness",
+              "group": "gym",
+              "label": "Campus Rec Center, Pool & Courts",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "domain": "essentials",
+      "domain_code": 7,
+      "code_range": [700, 799],
+      "label": "Daily Essentials",
+      "ghost_suppression_scope": "essentials",
+      "groups": [
+        {
+          "group": "daily",
+          "path": "essentials.daily",
+          "label": "Daily Errands & Retail Essentials",
+          "types": [
+            {
+              "code": 701,
+              "type": "laundromat_dry_cleaner",
+              "path": "essentials.daily.laundromat_dry_cleaner",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Laundromat, Cleaners & Tailor",
+              "legacy_cat": null
+            },
+            {
+              "code": 702,
+              "type": "barber_hair_salon",
+              "path": "essentials.daily.barber_hair_salon",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Barber & Hair Salon",
+              "legacy_cat": null
+            },
+            {
+              "code": 703,
+              "type": "post_shipping",
+              "path": "essentials.daily.post_shipping",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Post Office, Shipping & Copy",
+              "legacy_cat": null
+            },
+            {
+              "code": 704,
+              "type": "bank_atm",
+              "path": "essentials.daily.bank_atm",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Bank, Credit Union & ATM",
+              "legacy_cat": null
+            },
+            {
+              "code": 705,
+              "type": "hardware_campus_supply",
+              "path": "essentials.daily.hardware_campus_supply",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Hardware, Bike Repair, Electronics & Office Supply",
+              "legacy_cat": null
+            },
+            {
+              "code": 706,
+              "type": "general_merchandise_target",
+              "path": "essentials.daily.general_merchandise_target",
+              "domain": "essentials",
+              "group": "daily",
+              "label": "Target, Department & Variety Store",
+              "legacy_cat": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

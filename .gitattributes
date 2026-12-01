@@ -1,0 +1,2 @@
+# Enforce canonical LF line endings across all text source files
+* text=auto eol=lf

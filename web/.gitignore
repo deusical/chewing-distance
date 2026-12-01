@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-e2e/
+*.local
+storybook-static/
+playwright-report/
+playwright-report-storybook/
+test-results/
+.playwright-cli/
+e2e/snapshots/

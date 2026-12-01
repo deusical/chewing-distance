@@ -1,0 +1,47 @@
+{
+  "id": "test_univ",
+  "ways": [
+    {
+      "w": "w1",
+      "hw": "residential",
+      "wkt": "LINESTRING(-122.26200 37.87200, -122.25900 37.87200, -122.25600 37.87200)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w2",
+      "hw": "footway",
+      "wkt": "LINESTRING(-122.25900 37.86900, -122.25900 37.87200, -122.25900 37.87500)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    },
+    {
+      "w": "w3",
+      "hw": "pedestrian",
+      "wkt": "LINESTRING(-122.26100 37.87000, -122.25900 37.87200, -122.25700 37.87400)",
+      "oneway": "",
+      "foot": "",
+      "bicycle": ""
+    }
+  ],
+  "osm_pois": [
+    {
+      "osm_id": "n1",
+      "lat": 37.8721,
+      "lon": -122.2589,
+      "name": "Campus Cafe",
+      "amenity": "cafe",
+      "primary_tag": "amenity=cafe"
+    },
+    {
+      "osm_id": "n2",
+      "lat": 37.8725,
+      "lon": -122.258,
+      "name": "University Transit Center",
+      "highway": "bus_stop",
+      "primary_tag": "highway=bus_stop"
+    }
+  ]
+}

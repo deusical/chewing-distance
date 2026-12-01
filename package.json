@@ -1,0 +1,12 @@
+{
+  "name": "chewing-distance",
+  "version": "2.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web install --no-audit --no-fund && npm --prefix web run build",
+    "test": "npm --prefix web test",
+    "typecheck": "npm --prefix web run typecheck",
+    "data:publish": "python pipeline/publish_r2.py"
+  }
+}

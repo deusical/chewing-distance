@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chewing-distance-pipeline"
+version = "2.1.0"
+description = "Multi-source POI conflation and pedestrian-network accessibility analysis for Chewing Distance."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31.0",
+    "shapely>=2.0.0",
+    "duckdb>=1.0.0",
+    "pytest>=8.0.0",
+]
+
+[project.optional-dependencies]
+publish = [
+    "boto3>=1.34.0",
+]
+
+[project.scripts]
+chewing-distance = "chewing_distance.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "pipeline"}
+
+[tool.setuptools.packages.find]
+where = ["pipeline"]
+include = ["chewing_distance*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["pipeline"]
+testpaths = ["tests"]
+addopts = "-ra --basetemp=.pytest_tmp"

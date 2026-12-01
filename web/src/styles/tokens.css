@@ -1,0 +1,101 @@
+/* Canonical visual vocabulary. Preserve data palette semantics. */
+:root,
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c0e14;
+  --surface-1: #161922;
+  --surface-2: #1d222e;
+  --surface-3: #252b3b;
+  --border: #2a3142;
+  --border-strong: #3a4359;
+  --text: #f1f3f8;
+  --text-secondary: #b7c0d4;
+  --muted: #8a94aa;
+  --accent: #3987e5;
+  --accent-hover: #5598e7;
+  --accent-text: #73aaf0;
+  --accent-soft: rgba(57, 135, 229, 0.16);
+
+  /* Chart & Map Data Tokens (Validated via dataviz validate_palette.js) */
+  --chart-surface: #161922;
+  --chart-grid: #252a37;
+  --chart-axis: #384054;
+  --slot-1: #3987e5;
+  --slot-2: #d95926;
+  --slot-3: #199e70;
+  --slot-4: #9085e9;
+
+  /* Map Explorer Layer Tokens */
+  --reach-core: #38bdf8;
+  --reach-outer: #2563eb;
+  --unreach-road: rgba(148, 163, 184, 0.17);
+  --poi-strict: #f97316;
+  --poi-broad: #10b981;
+  --poi-trap: #eab308;
+  --poi-trap-text: #eab308;
+  --poi-dim: rgba(148, 163, 184, 0.25);
+  --route-highlight: #f43f5e;
+  --fence-color: #ef4444;
+  --border-poly: #a855f7;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
+  --mobile-nav-h: 54px;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f6fa;
+  --surface-1: #ffffff;
+  --surface-2: #f1f4f9;
+  --surface-3: #e6ebf3;
+  --border: #dce2ee;
+  --border-strong: #c2ccdf;
+  --text: #0f172a;
+  --text-secondary: #334155;
+  --muted: #4b596e;
+  --accent: #1d61b8;
+  --accent-hover: #154c94;
+  --accent-text: #154c94;
+  --accent-soft: rgba(29, 97, 184, 0.12);
+
+  /* Chart & Map Data Tokens (Validated on #ffffff) */
+  --chart-surface: #ffffff;
+  --chart-grid: #e8ecf3;
+  --chart-axis: #cbd5e1;
+  --slot-1: #2a78d6;
+  --slot-2: #eb6834;
+  --slot-3: #199e70;
+  --slot-4: #6250d6;
+
+  --reach-core: #0284c7;
+  --reach-outer: #2563eb;
+  --unreach-road: rgba(100, 116, 139, 0.22);
+  --poi-strict: #ea580c;
+  --poi-broad: #059669;
+  --poi-trap: #ca8a04;
+  --poi-trap-text: #9a5b00;
+  --poi-dim: rgba(100, 116, 139, 0.28);
+  --route-highlight: #e11d48;
+  --fence-color: #dc2626;
+  --border-poly: #9333ea;
+
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.16);
+  --mobile-nav-h: 54px;
+}
+
+:root {
+  --ui-radius-control: 6px;
+  --ui-radius-panel: 12px;
+  --ui-radius-overlay: 10px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-control-height: 30px;
+  --ui-text-control: 12px;
+  --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ui-z-popover: 1850;
+  --ui-z-dialog: 2000;
+}

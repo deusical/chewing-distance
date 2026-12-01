@@ -1,0 +1,15 @@
+[
+  {
+    "id": "ov_test_univ_1",
+    "name": "Corner Grocery Market",
+    "lat": 37.8725,
+    "lon": -122.2585,
+    "confidence": 0.95,
+    "operating_status": "open",
+    "primary_category": "grocery_store",
+    "domain": "grocery",
+    "group": "supermarket",
+    "type_code": 201,
+    "type_path": "grocery.supermarket.grocery_store"
+  }
+]

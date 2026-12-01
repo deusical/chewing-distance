@@ -1,0 +1,54 @@
+{
+  "name": "chewing-distance-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "preview": "vite preview",
+    "storybook": "storybook dev -p 6007 --host 127.0.0.1 --no-open",
+    "build:storybook": "storybook build --output-dir storybook-static",
+    "dev:e2e": "vite --config vite.e2e.config.ts --mode e2e --host 127.0.0.1 --port 5190 --strictPort",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
+    "test:geometry": "playwright test geometry.spec.ts",
+    "test:visual": "node e2e/run-visual.mjs --capture",
+    "build:e2e": "vite build --config vite.e2e.config.ts --mode e2e",
+    "preview:e2e": "vite preview --config vite.e2e.config.ts --mode e2e --host 127.0.0.1 --port 5190 --strictPort",
+    "serve:e2e": "npm run build:e2e && npm run preview:e2e",
+    "test:visual:compare": "node e2e/run-visual.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "leaflet": "1.9.4",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@storybook/react-vite": "10.6.9",
+    "@types/leaflet": "^1.9.14",
+    "@types/node": "22.20.7",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "storybook": "10.6.9",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@storybook/react-vite": {
+      "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
+    }
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  }
+}

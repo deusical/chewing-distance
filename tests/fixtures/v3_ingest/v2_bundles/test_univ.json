@@ -1,0 +1,64 @@
+{
+  "id": "test_univ",
+  "name": "Test University",
+  "short_name": "Test U",
+  "subtitle": "Berkeley, CA",
+  "city": "Berkeley",
+  "state": "CA",
+  "group": "Top 50",
+  "center": [
+    37.872,
+    -122.259
+  ],
+  "default_zoom": 15,
+  "radius_m": 3200.0,
+  "ug_enrollment": 20000,
+  "control": "Public",
+  "border_origins": [
+    {
+      "id": "test_univ_campus",
+      "label": "Test U Campus Border",
+      "short_label": "Campus Border",
+      "description": "Main campus perimeter",
+      "osm_id": "relation/999",
+      "mode": "open_perimeter",
+      "snap_buffer_m": 25.0,
+      "rings": [
+        [
+          [
+            37.871,
+            -122.26
+          ],
+          [
+            37.871,
+            -122.258
+          ],
+          [
+            37.873,
+            -122.258
+          ],
+          [
+            37.873,
+            -122.26
+          ],
+          [
+            37.871,
+            -122.26
+          ]
+        ]
+      ]
+    }
+  ],
+  "point_presets": [
+    {
+      "id": "test_univ_center",
+      "label": "Campus Center",
+      "short_label": "Center",
+      "description": "Main Quad",
+      "lat": 37.872,
+      "lon": -122.259
+    }
+  ],
+  "context_polygons": [],
+  "context_lines": []
+}

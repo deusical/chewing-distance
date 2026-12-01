@@ -1,0 +1,403 @@
+{
+  "schema_version": "1.0",
+  "legacy_slug_map": {
+    "valparaiso": "drake",
+    "catholic_seton": "belmont",
+    "pacific_lu": "butler",
+    "utk_chatt": "wvu"
+  },
+  "collections": [
+    {
+      "id": "universities",
+      "name": "US National Universities",
+      "short_name": "Universities",
+      "kind": "university",
+      "description": "US News Top-200 National Universities, UC campuses, and major research institutions.",
+      "default_metric": "border_10m_broad",
+      "denominator": "per_1k_ug",
+      "manifest_files": [
+        "sites_manifest_all.json"
+      ],
+      "conference_tags_file": "conference_tags.json",
+      "count": 10,
+      "site_ids": [
+        "uc_berkeley",
+        "ucla",
+        "ucsd",
+        "princeton",
+        "harvard",
+        "columbia",
+        "umich",
+        "osu",
+        "drake",
+        "wvu"
+      ],
+      "slices": [
+        {
+          "id": "big_ten",
+          "label": "Big Ten",
+          "kind": "conference",
+          "count": 3,
+          "site_ids": [
+            "ucla",
+            "umich",
+            "osu"
+          ]
+        },
+        {
+          "id": "ivy_league",
+          "label": "Ivy League",
+          "kind": "conference",
+          "count": 3,
+          "site_ids": [
+            "princeton",
+            "harvard",
+            "columbia"
+          ]
+        },
+        {
+          "id": "big_12",
+          "label": "Big 12",
+          "kind": "conference",
+          "count": 1,
+          "site_ids": [
+            "wvu"
+          ]
+        },
+        {
+          "id": "uc_system",
+          "label": "UC System",
+          "kind": "cohort",
+          "count": 3,
+          "site_ids": [
+            "uc_berkeley",
+            "ucla",
+            "ucsd"
+          ]
+        },
+        {
+          "id": "public",
+          "label": "Public",
+          "kind": "control",
+          "count": 6,
+          "site_ids": [
+            "uc_berkeley",
+            "ucla",
+            "ucsd",
+            "umich",
+            "osu",
+            "wvu"
+          ]
+        },
+        {
+          "id": "private",
+          "label": "Private",
+          "kind": "control",
+          "count": 4,
+          "site_ids": [
+            "princeton",
+            "harvard",
+            "columbia",
+            "drake"
+          ]
+        }
+      ],
+      "display": {
+        "title": "National Universities",
+        "leaderboard_prefix": "National",
+        "default_leaderboard_title": "National Campus Leaderboard",
+        "studio_title": "Nationwide Campus Walkability Studio",
+        "site_noun": [
+          "campus",
+          "campuses"
+        ],
+        "rank": {
+          "column": "US News #",
+          "pill": "#",
+          "axis": "US News Rank (#)",
+          "source": "US News"
+        },
+        "enrollment": {
+          "noun": "undergrads",
+          "axis": "Undergrad Enrollment",
+          "per_1k_label": "per 1,000 Undergrads"
+        },
+        "map": "us",
+        "state_filter": true,
+        "show_control": true,
+        "control_labels": {
+          "Public": "Public University",
+          "Private": "Private University",
+          "High School": "High School"
+        },
+        "pills": [
+          {
+            "id": "all",
+            "label": "All"
+          },
+          {
+            "id": "big_ten",
+            "label": "Big Ten",
+            "slice": "big_ten"
+          },
+          {
+            "id": "ivy_league",
+            "label": "Ivy League",
+            "slice": "ivy_league"
+          },
+          {
+            "id": "big_12",
+            "label": "Big 12",
+            "slice": "big_12"
+          },
+          {
+            "id": "uc_system",
+            "label": "UC System",
+            "slice": "uc_system"
+          },
+          {
+            "id": "public",
+            "label": "Public",
+            "slice": "public"
+          },
+          {
+            "id": "private",
+            "label": "Private",
+            "slice": "private"
+          }
+        ],
+        "more_slices_label": "More Conferences"
+      }
+    },
+    {
+      "id": "liberal_arts",
+      "name": "National Liberal Arts Colleges",
+      "short_name": "Liberal Arts",
+      "kind": "liberal_arts",
+      "description": "52 flagship US National Liberal Arts Colleges anchored on academic quads.",
+      "default_metric": "border_10m_broad",
+      "denominator": "per_1k_ug",
+      "manifest_files": [
+        "sites_manifest_lac50.json"
+      ],
+      "count": 4,
+      "site_ids": [
+        "williams",
+        "amherst",
+        "pomona",
+        "harvey_mudd"
+      ],
+      "slices": [
+        {
+          "id": "nescac",
+          "label": "NESCAC",
+          "kind": "conference",
+          "count": 2,
+          "site_ids": [
+            "williams",
+            "amherst"
+          ]
+        },
+        {
+          "id": "claremont_5cs",
+          "label": "Claremont 5Cs",
+          "kind": "cohort",
+          "count": 2,
+          "site_ids": [
+            "pomona",
+            "harvey_mudd"
+          ]
+        }
+      ],
+      "display": {
+        "title": "Liberal Arts",
+        "leaderboard_prefix": "Liberal Arts",
+        "studio_title": "Liberal Arts Campus Walkability Studio",
+        "site_noun": [
+          "campus",
+          "campuses"
+        ],
+        "rank": {
+          "column": "US News LAC #",
+          "pill": "LAC #",
+          "axis": "US News LAC Rank (#)",
+          "source": "US News LAC"
+        },
+        "enrollment": {
+          "noun": "undergrads",
+          "axis": "Undergrad Enrollment",
+          "per_1k_label": "per 1,000 Undergrads"
+        },
+        "map": "us",
+        "state_filter": true,
+        "show_control": true,
+        "control_labels": {
+          "Private": "Private College",
+          "Public": "Public College"
+        },
+        "tag_slice_kinds": [
+          "conference",
+          "cohort"
+        ],
+        "pills": [
+          {
+            "id": "all",
+            "label": "All"
+          },
+          {
+            "id": "nescac",
+            "label": "NESCAC",
+            "slice": "nescac"
+          },
+          {
+            "id": "claremont_5cs",
+            "label": "Claremont 5Cs",
+            "slice": "claremont_5cs"
+          }
+        ],
+        "more_slices_label": "More Cohorts"
+      }
+    },
+    {
+      "id": "hs_bay_area",
+      "name": "Bay Area High Schools",
+      "short_name": "Bay Area HS",
+      "kind": "high_school",
+      "description": "Bay Area High School Lunch Pack: round-trip off-campus lunch reachability within a 40-minute bell.",
+      "default_metric": "lunch_bell_broad",
+      "denominator": "none",
+      "default_break_mins": 40,
+      "default_dwell_mins": 15,
+      "manifest_files": [
+        "sites_manifest_hs_bay_area.json",
+        "sites_manifest_all.json"
+      ],
+      "count": 3,
+      "site_ids": [
+        "mills_hs",
+        "lowell_hs",
+        "burlingame_hs"
+      ],
+      "slices": [
+        {
+          "id": "san_francisco",
+          "label": "San Francisco",
+          "kind": "region_sub",
+          "count": 1,
+          "site_ids": [
+            "lowell_hs"
+          ]
+        },
+        {
+          "id": "peninsula",
+          "label": "Peninsula",
+          "kind": "region_sub",
+          "count": 2,
+          "site_ids": [
+            "mills_hs",
+            "burlingame_hs"
+          ]
+        },
+        {
+          "id": "district_smuhsd",
+          "label": "SMUHSD",
+          "kind": "district",
+          "count": 2,
+          "site_ids": [
+            "mills_hs",
+            "burlingame_hs"
+          ]
+        },
+        {
+          "id": "district_sfusd",
+          "label": "SFUSD",
+          "kind": "district",
+          "count": 1,
+          "site_ids": [
+            "lowell_hs"
+          ]
+        }
+      ],
+      "display": {
+        "title": "Bay Area High Schools",
+        "leaderboard_prefix": "Bay Area HS",
+        "studio_title": "Bay Area High School Walkability Studio",
+        "site_noun": [
+          "school",
+          "schools"
+        ],
+        "rank": null,
+        "enrollment": {
+          "noun": "students",
+          "axis": "Student Enrollment",
+          "per_1k_label": "per 1,000 Students"
+        },
+        "map": {
+          "center": [
+            37.65,
+            -122.15
+          ],
+          "zoom": 9,
+          "label": "Bay Area"
+        },
+        "state_filter": false,
+        "show_control": false,
+        "control_labels": {
+          "Public": "Public High School",
+          "Private": "Private High School",
+          "High School": "High School"
+        },
+        "default_control": "High School",
+        "tag_slice_kinds": [
+          "region_sub",
+          "district"
+        ],
+        "pills": [
+          {
+            "id": "all",
+            "label": "All Bay Area"
+          },
+          {
+            "id": "sf",
+            "label": "San Francisco",
+            "slice": "san_francisco"
+          },
+          {
+            "id": "peninsula",
+            "label": "Peninsula",
+            "slice": "peninsula"
+          }
+        ],
+        "note": "Scores measure physical street-network walkability from school gates; student off-campus lunch permissions vary by district and grade-level open/closed-campus policy."
+      }
+    },
+    {
+      "id": "tech_campuses",
+      "name": "Bay Area Tech Campuses",
+      "short_name": "Tech Campuses",
+      "kind": "site",
+      "description": "Major technology company campuses in the San Francisco Bay Area.",
+      "default_metric": "border_10m_broad",
+      "denominator": "none",
+      "manifest_files": [
+        "sites_manifest_tech_campuses.json"
+      ],
+      "count": 0,
+      "site_ids": [],
+      "slices": [],
+      "display": {
+        "title": "Bay Area Tech Campuses",
+        "leaderboard_prefix": "Tech Campus",
+        "studio_title": "Bay Area Tech Campus Walkability Studio",
+        "site_noun": [
+          "campus",
+          "campuses"
+        ],
+        "rank": null,
+        "enrollment": null,
+        "state_filter": false,
+        "show_control": false
+      }
+    }
+  ]
+}

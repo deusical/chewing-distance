@@ -1,0 +1,14 @@
+/// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  readonly VITE_DATA_BASE_URL?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}
+
+declare module 'node:fs' {
+  export function existsSync(path: string | URL): boolean;
+  export function readFileSync(path: string | URL, encoding: 'utf-8'): string;
+}

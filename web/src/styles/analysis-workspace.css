@@ -1,0 +1,144 @@
+/* One perimeter for every analytical view. The scrollport reserves matching
+   scrollbar space on both sides; the content width is based on the full canvas,
+   not the reduced scrollport, so the scrollbar lives inside the outer gutter. */
+.analysis-workspace-page {
+  --workspace-gutter: 16px;
+  --workspace-gap: 8px;
+  --workspace-inset: 14px;
+  --workspace-control-height: var(--ui-control-height);
+  container-type: inline-size;
+  height: 100%;
+  min-width: 0;
+}
+
+.analysis-workspace-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable both-edges;
+  -webkit-overflow-scrolling: touch;
+}
+
+.analysis-workspace-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--workspace-gap);
+  width: min(100%, calc(100cqw - 2 * var(--workspace-gutter)));
+  margin-inline: auto;
+  padding-block: var(--workspace-gutter);
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .analysis-workspace-page { --workspace-gutter: 12px; --workspace-control-height: 34px; }
+}
+
+@media (max-width: 560px) {
+  .analysis-workspace-page { --workspace-gutter: 10px; --workspace-gap: 7px; --workspace-inset: 11px; --workspace-control-height: 36px; }
+}
+
+/* Fit when there is room, but let the content grow and scroll when there isn't.
+   Padding belongs to the content, so its bottom gutter survives overflow. */
+@media (min-width: 1181px) {
+  .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content {
+    height: 100%;
+    padding-bottom: 0;
+  }
+
+  /* An actual end spacer remains part of the scroll extent when minimum panel
+     heights exceed the viewport. Cancel its otherwise redundant stack gap. */
+  .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content::after {
+    content: '';
+    flex: 0 0 var(--workspace-gutter);
+    margin-top: calc(-1 * var(--workspace-gap));
+  }
+
+  .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content > :not(.analysis-workspace-fill) {
+    flex-shrink: 0;
+  }
+
+  .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 400px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 700px) {
+  .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-fill {
+    min-height: 480px;
+  }
+}
+
+/* Shared scrollbar treatment for the analytical canvas and its internal lists,
+   as well as the Explorer sidebar. Keep specificity low for mobile overrides. */
+:where(.analysis-workspace-scroll, .explorer-sidebar .sb-controls, .explorer-sidebar .poi-directory, .rankings-table-scroll, .rankings-cluster-list, .rankings-scatter-body) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+:where(.analysis-workspace-scroll, .explorer-sidebar .sb-controls, .explorer-sidebar .poi-directory, .rankings-table-scroll, .rankings-cluster-list, .rankings-scatter-body)::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+:where(.analysis-workspace-scroll, .explorer-sidebar .sb-controls, .explorer-sidebar .poi-directory, .rankings-table-scroll, .rankings-cluster-list, .rankings-scatter-body)::-webkit-scrollbar-track,
+:where(.analysis-workspace-scroll, .rankings-table-scroll)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:where(.analysis-workspace-scroll, .explorer-sidebar .sb-controls, .explorer-sidebar .poi-directory, .rankings-table-scroll, .rankings-cluster-list, .rankings-scatter-body)::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--border-strong);
+  background-clip: padding-box;
+}
+
+:where(.analysis-workspace-scroll, .explorer-sidebar .sb-controls, .explorer-sidebar .poi-directory, .rankings-table-scroll, .rankings-cluster-list, .rankings-scatter-body)::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
+}
+
+/* Only one visible seam. The independent 14px hit target does not consume grid
+   width or require parallel borders. Keyboard resizing gets a clear focus cue. */
+.workspace-split-handle { display: none; }
+@media (min-width: 1181px) {
+  .workspace-split-handle {
+    position: absolute;
+    inset-block: 0;
+    left: var(--table-share, 50%);
+    transform: translateX(-50%);
+    width: 14px;
+    display: grid;
+    place-items: center;
+    z-index: 5;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  .workspace-split-handle::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+    background: var(--border);
+    pointer-events: none;
+  }
+  .workspace-split-grip {
+    position: relative;
+    width: 5px;
+    height: 28px;
+    border-radius: 3px;
+    background: var(--border-strong);
+    pointer-events: none;
+  }
+  .workspace-split-handle:hover::before,
+  .workspace-split-handle:focus-visible::before { width: 2px; background: var(--accent); }
+  .workspace-split-handle:hover .workspace-split-grip,
+  .workspace-split-handle:focus-visible .workspace-split-grip { background: var(--accent); }
+  .workspace-split-handle:focus-visible { outline: none; }
+}

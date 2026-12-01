@@ -1,0 +1,15 @@
+{
+  "uc_berkeley": {
+    "conference": "ACC",
+    "division": "NCAA D-I",
+    "cohorts": [
+      "UC System",
+      "AAU"
+    ],
+    "tags": [
+      "ACC",
+      "UC System",
+      "AAU"
+    ]
+  }
+}

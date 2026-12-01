@@ -1,0 +1,8 @@
+/* Shared stylesheet entry for the application and component catalog. */
+@import './tokens.css';
+@import './ui.css';
+@import './app.css';
+@import './analysis-workspace.css';
+@import './compare-workspace.css';
+@import './rankings-workspace.css';
+@import './analytical-workspace.css';

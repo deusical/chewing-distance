@@ -1,0 +1,52 @@
+# Node / Frontend
+node_modules/
+web/node_modules/
+web/dist/
+.vite/
+
+# Pipeline working caches, intermediate shards & local release outputs
+pipeline/cache/
+pipeline/batches_wave2/
+pipeline/data_out/
+graph_cache/
+**/graph_cache/
+
+# Data is not stored in Git. Source data: private R2 (`chewing-distance data pull`); releases: public R2.
+pipeline/manifests/*
+!pipeline/manifests/taxonomy.json
+pipeline/build_collections.py
+pipeline/build_top200_manifest.py
+research/targets/
+research/state/
+web/public/data/
+
+# Python bytecode & packaging
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+build/
+dist/
+
+# Virtual environments & test/lint caches
+.venv/
+venv/
+.pytest_cache/
+.pytest_tmp/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# OS / Editor metadata
+.DS_Store
+Thumbs.db
+
+# Local environment & R2 credentials
+.env
+.env.*
+!.env.example
+!web/.env.production
+
+# Local Wrangler state (contains account details)
+.wrangler/

@@ -1,0 +1,12 @@
+# Immutable cache for Vite content-hashed JS/CSS bundles
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Revalidate SPA entry HTML so deploys pick up new hashed asset bundles immediately
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Security & tile-compatibility headers
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
