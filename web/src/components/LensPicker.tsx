@@ -95,7 +95,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const domainRowRef = useRef<HTMLDivElement>(null);
-  const restoreAfterModeChange = useRef(false);
+  const restoreAfterTriggerChange = useRef(false);
 
   // The browsed domain always follows the selection when it leaves that domain (e.g. a
   // shared link or the command palette changed the lens).
@@ -129,7 +129,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
   useEffect(() => {
     const media = window.matchMedia(SHEET_MEDIA);
     const update = (event: MediaQueryListEvent) => {
-      restoreAfterModeChange.current = open || document.activeElement === triggerRef.current;
+      restoreAfterTriggerChange.current = open || document.activeElement === triggerRef.current;
       closePopover();
       setAsSheet(event.matches);
     };
@@ -137,19 +137,29 @@ export const LensPicker: React.FC<LensPickerProps> = ({
     return () => media.removeEventListener('change', update);
   }, [closePopover, open]);
 
-  // Switching between the two overlay primitives can replace the trigger DOM
-  // node. Restore focus to its replacement only when the picker owned focus.
+  // Changing overlay mode or removing the browsed category can replace the
+  // opener. Restore focus after the new trigger mounts and the overlay closes.
   useEffect(() => {
-    if (!restoreAfterModeChange.current) return;
-    restoreAfterModeChange.current = false;
+    if (!restoreAfterTriggerChange.current) return;
+    restoreAfterTriggerChange.current = false;
     const frame = requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-  }, [asSheet]);
+  }, [asSheet, browse]);
 
   // A changed domain closes the type list.
   useEffect(() => {
     closePopover();
   }, [browse, closePopover]);
+
+  const changeFromPicker = (next: string) => {
+    const nextDomains = getSelectedDomains(next);
+    const nextBrowse = nextDomains.has(browseRaw) ? browseRaw : (tokenDomain(lensTokens(next)[0]) ?? 'food');
+    if (nextBrowse !== browse) {
+      restoreAfterTriggerChange.current = true;
+      closePopover();
+    }
+    onChangeLens(next);
+  };
 
   const handleDomainClick = (domain: TaxonomyDomainId) => {
     setBrowseRaw(domain);
@@ -258,7 +268,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
         aria-description={selection.all ? 'Included by the all-categories selection. Activate to remove this category.' : undefined}
         className="lens-pop-quick-item"
         data-active={allSelected || undefined}
-        onClick={() => onChangeLens(toggleDomain(lens, browse))}
+        onClick={() => changeFromPicker(toggleDomain(lens, browse))}
       >
         <span className="lens-check" aria-hidden="true">
           {allSelected ? <Check size={11} strokeWidth={3} /> : selectedDomains.has(browse) ? <Minus size={11} strokeWidth={3} /> : null}
@@ -282,7 +292,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
             aria-description={state === 'implied' ? 'Included by a broader selection. Activate to narrow to this group.' : state === 'partial' ? 'Some types in this group are selected. Activate to select the entire group.' : undefined}
             className="lens-pop-quick-item"
             data-active={explicit || undefined}
-            onClick={() => onChangeLens(toggleGroup(lens, grp.path))}
+            onClick={() => changeFromPicker(toggleGroup(lens, grp.path))}
           >
             <span className="lens-check" aria-hidden="true">
               {state === 'partial' ? <Minus size={11} strokeWidth={3} /> : state !== 'none' && <Check size={11} strokeWidth={3} />}
@@ -324,7 +334,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
                 className="lens-type-row"
                 data-state={state}
                 data-empty={count === 0 || undefined}
-                onClick={() => onChangeLens(toggleType(lens, def.path))}
+                onClick={() => changeFromPicker(toggleType(lens, def.path))}
               >
                 <span className="lens-check" aria-hidden="true">
                   {state !== 'none' && <Check size={11} strokeWidth={3} />}

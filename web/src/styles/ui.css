@@ -203,6 +203,10 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.lens-types-popover .lens-prompt-btn[data-primary='true']:focus-visible {
+  outline-color: var(--text);
+  outline-offset: 2px;
+}
 .lens-selection .lens-pill-label { min-width: 0; }
 .lens-selection .lens-pill-x { flex-shrink: 0; }
 .lens-types-sheet .lens-pop-head { padding-block: 6px 0; }
