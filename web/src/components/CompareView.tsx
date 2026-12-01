@@ -639,7 +639,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 }}
                 aria-label="Replace comparison selection with a preset"
               >
-                <option value="">Choose preset…</option>
+                <option value="">Preset…</option>
                 {availablePresets.map((preset) => (
                   <option key={preset.label} value={preset.validIds.join(',')}>
                     {preset.label}
@@ -692,7 +692,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 <div ref={pickerWrapRef} style={{ position: 'relative' }}>
                   <Button
                     type="button"
-
+                    className="compare-add-place"
+                    aria-label={`Add place (${compareIds.length}/${MAX_COMPARE_SITES})`}
                     aria-expanded={pickerOpen}
                     onClick={() => {
                       if (!pickerOpen) {
@@ -702,7 +703,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     }}
                   >
                     <Plus size={13} />
-                    <span>Add place ({compareIds.length}/{MAX_COMPARE_SITES})</span>
+                    <span>Add<span className="compare-add-place-word"> place</span> ({compareIds.length}/{MAX_COMPARE_SITES})</span>
                   </Button>
 
                   {pickerOpen && (

@@ -529,9 +529,14 @@
   }
 
   .compare-page .compare-remove-site {
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
   }
+
+  .compare-page .compare-selection-chip { max-width: 100%; gap: 4px; padding-left: 7px; }
+  .compare-page .compare-selection-chip > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+  .compare-page .compare-remove-site { flex-shrink: 0; }
+  .compare-page .compare-add-place-word { display: none; }
 
   .compare-page .compare-control-row,
   .compare-page .compare-selection,
@@ -548,8 +553,12 @@
   }
 
   .compare-preset-control {
-    width: 100%;
+    flex: 0 1 43%;
+    min-width: 128px;
   }
+
+  .compare-page .compare-control-card > .card-header-row { align-items: center; gap: 8px; }
+  .compare-page .compare-control-card > .card-header-row > div { flex: 1 1 150px; min-width: 0; }
 
   .compare-preset-control > span {
     display: none;
