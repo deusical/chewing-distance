@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestCompareValue, coveredCompareCurve, coversCompareMinute, isCompareCurve } from '../compareMeasurements';
+import { bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve, publishedZeroCompareCurve } from '../compareMeasurements';
+import type { SiteSummary } from '../../types/data';
 
 describe('Compare measurement integrity', () => {
   const curve = Array.from({ length: 26 }, (_, i) => i);
@@ -29,5 +30,23 @@ describe('Compare measurement integrity', () => {
     expect(bestCompareValue([0, 0])).toBe(0);
     expect(bestCompareValue([12, undefined])).toBeUndefined();
     expect(bestCompareValue([12])).toBeUndefined();
+  });
+
+  it('uses explicit omitted-domain zeros for all its subtypes, while preserving unknowns and advertised shards', () => {
+    const summary = {
+      graph_hash: 'graph',
+      poi_hashes: { food: 'food-shard', health: 'health-shard' },
+      domain_10m: { grocery: [0, 0], health: [0, 0] },
+    } as unknown as SiteSummary;
+    for (const token of ['grocery', 'grocery.supermarket', 'grocery.supermarket.supermarket']) {
+      expect(hasPublishedCompareDomains(summary, token)).toBe(true);
+      expect(publishedZeroCompareCurve(summary, token)).toEqual(Array(26).fill(0));
+    }
+    expect(hasPublishedCompareDomains(summary, 'food,grocery')).toBe(true);
+    expect(publishedZeroCompareCurve(summary, 'food,grocery')).toBeNull();
+    expect(hasPublishedCompareDomains(summary, 'transit')).toBe(false);
+    expect(publishedZeroCompareCurve(summary, 'transit')).toBeNull();
+    expect(publishedZeroCompareCurve(summary, 'health')).toBeNull();
+    expect(coveredCompareCurve(publishedZeroCompareCurve(summary, 'grocery'), 20)[25]).toBeUndefined();
   });
 });

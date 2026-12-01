@@ -35,6 +35,51 @@ test('unpublished domains do not masquerade as empty precomputed curves', async 
   await expect(pane(page, 'Fixture Positive').locator('.compare-spatial-count strong')).toHaveText('2');
 });
 
+test('omitted published zero domains and their types stay zero in curves and maps without a shard request', async ({ page }) => {
+  await page.route('**/__fixture_data/index.json', async (route) => {
+    const response = await route.fetch();
+    const index = await response.json();
+    for (const site of index.sites.filter((s: { id: string }) => ['fixture_positive', 'fixture_zero'].includes(s.id))) {
+      // Match the publisher: omitted nonfood shards with explicit [boundary, point] zeros.
+      for (const domain of ['grocery', 'health', 'transit', 'third_places', 'fitness', 'essentials']) {
+        delete site.poi_hashes[domain];
+        site.domain_10m = { ...site.domain_10m, [domain]: [0, 0] };
+      }
+    }
+    await route.fulfill({ response, json: index });
+  });
+  let siteRequests = 0;
+  let nonfoodRequests = 0;
+  page.on('request', request => {
+    if (request.url().includes('/__fixture_data/sites/')) siteRequests++;
+    if (/\/pois\.(?!food\.)[^/]+/.test(request.url())) nonfoodRequests++;
+  });
+  const comparison = '/?view=compare&compare=fixture_positive,fixture_zero';
+  for (const lens of ['grocery', 'grocery.supermarket', 'grocery.supermarket.supermarket', 'food,grocery', 'all']) {
+    const before = siteRequests;
+    await page.goto(comparison + '&lens=' + encodeURIComponent(lens));
+    const positive = lens === 'food,grocery' || lens === 'all' ? '2' : '0';
+    await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill(positive));
+    await expect(values(page, 'Fixture Zero')).toHaveText(Array(5).fill('0'));
+    expect(siteRequests).toBe(before);
+    await page.getByRole('button', { name: 'Maps', exact: true }).click();
+    await expect(pane(page, 'Fixture Positive').locator('.compare-spatial-count strong')).toHaveText(positive);
+    await expect(pane(page, 'Fixture Zero').locator('.compare-spatial-count strong')).toHaveText('0');
+    await expect(page.locator('.compare-spatial-map-error')).toHaveCount(0);
+  }
+  expect(nonfoodRequests).toBe(0);
+
+  // Known empty domains do not need the optional type index, including search lists.
+  await page.route('**/metrics_types.json', route => route.fulfill({ status: 503, body: '{}' }));
+  await page.goto('/?view=compare&compare=fixture_north,fixture_south&lens=grocery.supermarket.supermarket');
+  await page.getByRole('button', { name: 'Add place (2/4)' }).click();
+  await page.getByRole('searchbox', { name: 'Search places to compare' }).fill('Fixture Positive');
+  await expect(page.locator('.add-campus-popover button').filter({ hasText: 'Fixture Positive' }).locator('.tabular')).toHaveText('0');
+  await page.getByRole('button', { name: 'Find a place' }).click();
+  const modal = page.getByRole('dialog', { name: 'Find a place' });
+  await expect(modal.locator('.cmd-row').filter({ hasText: 'Fixture Positive' }).locator('.tabular')).toHaveText('0');
+});
+
 test('coverage limit applies to curves, tooltip, best markers and maps', async ({ page }) => {
   await page.route('**/__fixture_data/index.json', async (route) => {
     const response = await route.fetch();

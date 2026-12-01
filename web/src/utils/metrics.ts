@@ -1,4 +1,5 @@
 import { evaluateMetric, measurementQuery, queryLabel, formatQueryValue, metricUnit, type MetricQuery, type MetricResult, type PrimaryMeasurement, type DynamicMeasurement } from './metricEngine';
+import { getDomainCoverage, hasPublishedDomains } from './domainCoverage';
 export type { PrimaryMeasurement } from './metricEngine';
 import {
   ALL_LENS_TOKEN,
@@ -367,8 +368,7 @@ export function getExactLensCountForSite(
 ): number | null {
   const valid = (n: number | null | undefined): number | null =>
     typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
-  if (site.graph_hash && site.poi_hashes &&
-      getRequiredDomainsForLens(rawLens).some(d => !site.poi_hashes?.[d])) return null;
+  if (!hasPublishedDomains(site, rawLens)) return null;
   const minutes = horizon === 'border_15m' ? 15 : horizon === 'lunch_bell' ? 12.5 : 10;
   if (site.valid_until_min != null && site.valid_until_min < minutes) return null;
   const sumKnown = (values: (number | null)[]): number | null =>
@@ -406,6 +406,7 @@ export function getExactLensCountForSite(
     return group ? sumKnown(group.types.map((t) => typeCount(t.code))) : null;
   };
   const domainCount = (domain: TaxonomyDomainId): number | null => {
+    if (getDomainCoverage(site, domain) === 'zero') return 0;
     const definition = getDomainById(domain);
     if (horizon === 'lunch_bell' && definition) {
       const groupSum = sumKnown(definition.groups.map((g) => groupCount(g.path)));
@@ -441,6 +442,7 @@ export function getExactLensCountForSite(
   }
   return sumKnown(tokens.map((token) => {
     if (token === ALL_LENS_TOKEN) return sumKnown(TAXONOMY_DOMAINS.map((d) => domainCount(d.domain)));
+    if (getRequiredDomainsForLens(token).every(d => getDomainCoverage(site, d) === 'zero')) return 0;
     const domain = getDomainById(token);
     if (domain) return domainCount(domain.domain);
     const type = getTypeByPath(token);
@@ -458,8 +460,8 @@ export function evaluateAccessibilityMetric(site: SiteSummary, query: MetricQuer
  * Time-to-place queries benefit from the finer half-minute resolution.
  */
 export function needsArrivalMetrics(site: SiteSummary, query: MetricQuery, groups?: NormalizedGroupMetrics | null): boolean {
-  if (!site.graph_hash || !site.poi_hashes ||
-      getRequiredDomainsForLens(query.lens).some(d => !site.poi_hashes?.[d])) return false;
+  const coverage = getRequiredDomainsForLens(query.lens).map(d => getDomainCoverage(site, d));
+  if (coverage.some(c => c === 'unavailable' || c === 'legacy') || !coverage.includes('shard')) return false;
   if (query.measure === 'nearest' || query.measure === 'time_to_count') return true;
   if (query.minutes > (site.valid_until_min ?? 25)) return false;
   const legacy = groups?.arrivalMetrics ? { ...groups, arrivalMetrics: undefined } : groups;

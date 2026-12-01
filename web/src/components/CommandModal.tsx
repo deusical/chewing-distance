@@ -12,7 +12,7 @@ import {
   getSiteCollectionId,
   getSiteSearchKeywords,
 } from '../utils/collections';
-import { getExactLensCountForSite, getLensDataStatus } from '../utils/metrics';
+import { getExactLensCountForSite } from '../utils/metrics';
 import { MAX_COMPARE_SITES } from '../utils/urlState';
 import {
   ALL_TAXONOMY_TYPES,
@@ -49,7 +49,7 @@ interface SearchableSiteEntry {
 }
 
 interface RankedSiteEntry extends SearchableSiteEntry {
-  /** Null while per-type national numbers are loading or unavailable. */
+  /** Null when no exact count is available for this site and lens. */
   lensCount: number | null;
 }
 
@@ -74,7 +74,6 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
   const normLens = useMemo(() => normalizeLens(lens), [lens]);
   const lensDesc = useMemo(() => getLensDescriptor(normLens), [normLens]);
-  const lensReady = getLensDataStatus(normLens, groupMetrics) === 'ready';
 
   // Match domain, group or fine type keywords for helpful lens suggestion when no campuses match
   const matchedLens = useMemo(() => {
@@ -159,9 +158,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
     const q = query.trim().toLowerCase();
     const withCounts: RankedSiteEntry[] = indexedSites.map((entry) => ({
       ...entry,
-      lensCount: lensReady
-        ? getExactLensCountForSite(entry.site, normLens, 'border_10m', groupMetrics)
-        : null,
+      lensCount: getExactLensCountForSite(entry.site, normLens, 'border_10m', groupMetrics),
     }));
 
     if (!q) {
@@ -189,7 +186,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
           b.site.border_10m_broad - a.site.border_10m_broad
         );
       });
-  }, [indexedSites, query, normLens, groupMetrics, lensReady]);
+  }, [indexedSites, query, normLens, groupMetrics]);
 
   // Partition into COLLECTION_ORDER keeping only non-empty groups, with a flatList matching exact visual order
   const { groupedSections, flatList } = useMemo(() => {

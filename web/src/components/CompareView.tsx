@@ -31,14 +31,16 @@ import {
   projectScaleValue,
 } from '../utils/metrics';
 import {
+  ALL_LENS_TOKEN,
   getDomainById,
   getLensDescriptor,
+  getRequiredDomainsForLens,
   lensTokens,
   normalizeLens,
 } from '../utils/taxonomy';
 import { LensPicker } from './LensPicker';
 import { CompareSpatialMap } from './CompareSpatialMap';
-import { bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve } from '../utils/compareMeasurements';
+import { bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve, publishedZeroCompareCurve } from '../utils/compareMeasurements';
 import { MAX_COMPARE_SITES } from '../utils/urlState';
 import type {
   CollectionsManifest,
@@ -110,6 +112,8 @@ function getTokenInstantCurve(
   token: string,
   groupMetrics?: NormalizedGroupMetrics | null,
 ): number[] | null {
+  const zeroCurve = publishedZeroCompareCurve(site, token);
+  if (zeroCurve) return zeroCurve;
   if (token === 'food' || token === 'food.meals') {
     const curve = token === 'food'
       ? (originMode === 'border' ? site.curve_border_broad_0_25 : site.curve_point_broad_0_25)
@@ -144,7 +148,8 @@ function getInstantCurve(
   normLens: string,
   groupMetrics?: NormalizedGroupMetrics | null,
 ): number[] | null {
-  const tokens = lensTokens(normLens);
+  const tokens = lensTokens(normLens).flatMap(token =>
+    token === ALL_LENS_TOKEN ? getRequiredDomainsForLens(token) : [token]);
   const curves: number[][] = [];
   for (const token of tokens) {
     const curve = getTokenInstantCurve(site, originMode, token, groupMetrics);
@@ -535,9 +540,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
       .map((s) => ({
         site: s,
         ctx: getSiteCollectionContext(s.id, s, collections),
-        lensCount: lensReady
-          ? getExactLensCountForSite(s, normLens, 'border_10m', groupMetrics)
-          : null,
+        lensCount: getExactLensCountForSite(s, normLens, 'border_10m', groupMetrics),
       }))
       .sort(
         (a, b) =>
@@ -553,7 +556,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
     collections,
     normLens,
     groupMetrics,
-    lensReady,
   ]);
 
   const updateHoverFromClientX = useCallback(

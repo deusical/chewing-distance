@@ -1,4 +1,5 @@
 import { getRequiredDomainsForLens } from './taxonomy';
+import { getDomainCoverage, hasPublishedDomains } from './domainCoverage';
 import type { SiteSummary } from '../types/data';
 
 /** A published coverage cap is inclusive. Missing caps mean no declared limit. */
@@ -27,6 +28,13 @@ export function bestCompareValue(values: readonly (number | undefined)[]): numbe
     : undefined;
 }
 export function hasPublishedCompareDomains(summary: SiteSummary, lens: string): boolean {
-  return !summary.graph_hash || !summary.poi_hashes ||
-    getRequiredDomainsForLens(lens).every((domain) => !!summary.poi_hashes?.[domain]);
+  return hasPublishedDomains(summary, lens);
+}
+
+/** All types and groups of an explicitly empty domain have zero destinations.
+ * Never infer this from a failed shard request or an unknown domain. */
+export function publishedZeroCompareCurve(summary: SiteSummary, token: string): number[] | null {
+  const domains = getRequiredDomainsForLens(token);
+  return domains.length > 0 && domains.every(domain => getDomainCoverage(summary, domain) === 'zero')
+    ? Array<number>(26).fill(0) : null;
 }

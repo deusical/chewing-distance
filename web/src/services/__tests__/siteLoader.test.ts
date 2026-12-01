@@ -407,13 +407,37 @@ describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
     })).rejects.toThrow('Destination data unavailable');
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(getCachedSite('mock_v3')?.loadedDomains?.has('transit')).toBe(false);
+
+    // Published v3 indexes omit nonfood shards when their POI pool is empty.
+    const zeroSummary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { transit: [0, 0] } };
+    const zero = await fetchSiteBundle('mock_v3', 'transit.rail', { summary: zeroSummary });
+    expect(zero.loadedDomains?.has('transit')).toBe(true);
+    expect(zero.pois).toEqual(res3.pois);
+    const mixed = await fetchSiteBundle('mock_v3', 'food,transit,grocery', { summary: zeroSummary });
+    expect(mixed.pois).toEqual(res3.pois);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('loads a fresh omitted-zero domain without requesting a nonexistent shard', async () => {
+    const summary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { transit: [0, 0] } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/graph.') ? jsonResponse(MOCK_RAW_GRAPH) : new Response('Not found', { status: 404 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const loaded = await fetchSiteBundle('mock_v3', 'transit', { summary });
+    expect(loaded.pois).toEqual([]);
+    expect(loaded.loadedDomains?.has('transit')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(fetchSiteBundle('mock_v3', 'health', { summary })).rejects.toThrow('Destination data unavailable');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not cache failed shards as empty; a retry can load a genuine empty shard', async () => {
     let response = () => new Response('Not found', { status: 404 });
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes('/graph.') ? jsonResponse(MOCK_RAW_GRAPH) : response()) as unknown as typeof fetch;
-    const load = () => fetchSiteBundle('mock_v3', 'food', { summary: MOCK_V3_SUMMARY });
+    // An advertised shard must still load successfully even at a zero-count horizon.
+    const summary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { food: [0, 0] } };
+    const load = () => fetchSiteBundle('mock_v3', 'food', { summary });
     await expect(load()).rejects.toThrow('404');
     expect(getCachedSite('mock_v3')?.loadedDomains?.has('food')).toBe(false);
     response = () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });

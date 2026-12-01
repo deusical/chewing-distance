@@ -70,3 +70,30 @@ test('missing destination coverage is unavailable, not a zero count or stale res
   await expect(rows).toHaveCount(2);
   await expect(page.locator('.poi-item[data-selected=true]')).toHaveCount(0);
 });
+
+test('omitted zero domains retain valid Explorer and Rankings results for All types', async ({ page }) => {
+  const omitted = ['grocery', 'health', 'transit', 'third_places', 'fitness', 'essentials'];
+  await page.route('**/__fixture_data/index.json', async route => {
+    const response = await route.fetch();
+    const index = await response.json();
+    const site = index.sites.find((s: { id: string }) => s.id === 'fixture_positive');
+    for (const domain of omitted) site.domain_10m[domain] = [0, 0];
+    await route.fulfill({ response, json: index });
+  });
+  const omittedRequests: string[] = [];
+  page.on('request', request => {
+    if (omitted.some(domain => request.url().includes(`/fixture_positive/pois.${domain}.`))) omittedRequests.push(request.url());
+  });
+  await page.goto('/?view=map&site=fixture_positive&origin=point:main&mins=10&lens=transit', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.kpi-hero-num')).toHaveText('0');
+  await expect(page.locator('.poi-directory [role=alert]')).toHaveCount(0);
+  await expect(page.locator('.poi-item')).toHaveCount(0);
+  await page.goto('/?view=map&site=fixture_positive&origin=point:main&mins=10&lens=all', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.poi-item')).toHaveCount(2);
+  await expect(page.locator('.kpi-hero-num')).toHaveText('2');
+  expect(omittedRequests).toEqual([]);
+  await page.goto('/?view=rankings&col=universities&lens=all', { waitUntil: 'domcontentloaded' });
+  const cell = (name: string) => page.locator('.rankings-table-scroll tbody tr').filter({ hasText: name }).locator('td.col-primary-metric');
+  await expect(cell('Fixture Positive')).toHaveText('2');
+  await expect(cell('Fixture Missing')).toHaveText('—');
+});

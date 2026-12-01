@@ -1,5 +1,6 @@
 import { indexSiteGraph } from '../engine/router';
 import { EMPTY_COLLECTIONS } from '../utils/collections';
+import { getDomainCoverage } from '../utils/domainCoverage';
 import {
   enrichPoiTaxonomy,
   getDomainById,
@@ -600,8 +601,8 @@ export async function fetchSiteBundle(
 
   // Schema v3.0 Split Bundle Path (`graph_hash` present)
   if (summary?.graph_hash) {
-    // Missing coverage is not an explicitly published empty shard.
-    const uncovered = requiredDomains.filter(d => summary.poi_hashes && !summary.poi_hashes[d]);
+    // The publisher omits empty nonfood shards and records [0, 0].
+    const uncovered = requiredDomains.filter(d => getDomainCoverage(summary, d) === 'unavailable');
     if (uncovered.length) throw new Error(`Destination data unavailable for "${normalized}": ${uncovered.join(', ')}`);
     const baseSite = await fetchOrGetSplitGraph(normalized, summary, baseUrl);
     const currentLoaded = baseSite.loadedDomains ?? new Set<string>();
@@ -613,7 +614,9 @@ export async function fetchSiteBundle(
 
     const shards = await Promise.all(
       missing.map((dom) =>
-        fetchDomainShardPois(normalized, dom, summary, baseUrl),
+        getDomainCoverage(summary, dom) === 'zero'
+          ? Promise.resolve([])
+          : fetchDomainShardPois(normalized, dom, summary, baseUrl),
       ),
     );
 
