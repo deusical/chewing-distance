@@ -35,7 +35,7 @@ export interface LensPickerProps {
   /** Canonical comma-separated selection (see `normalizeLens`). */
   lens: string;
   onChangeLens: (nextLens: string) => void;
-  /** Reachable places per leaf type code (Explorer only); shows live counts on chips and types. */
+  /** Reachable places per covered leaf type (Explorer only); absent codes are unavailable. */
   liveCodeCounts?: ReadonlyMap<number, number> | null;
   /** National per-type data state (Rankings only); explains why type selections may be blank. */
   typeDataStatus?: LensDataStatus;
@@ -51,7 +51,11 @@ function sumCodes(
 ): number | null {
   if (!counts) return null;
   let sum = 0;
-  for (const c of codes) sum += counts.get(c) ?? 0;
+  for (const c of codes) {
+    const count = counts.get(c);
+    if (count === undefined) return null;
+    sum += count;
+  }
   return sum;
 }
 
@@ -236,7 +240,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
           })
           .map((t) => ({
             def: t,
-            count: liveCodeCounts ? (liveCodeCounts.get(t.code) ?? 0) : null,
+            count: liveCodeCounts?.get(t.code) ?? null,
           }))
           .sort((a, b) =>
             a.count !== null && b.count !== null && a.count !== b.count

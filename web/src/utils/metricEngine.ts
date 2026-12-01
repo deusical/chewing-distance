@@ -27,6 +27,7 @@ export interface ArrivalSite {
 }
 export interface ArrivalMetricsState {
   status: 'idle' | 'loading' | 'ready' | 'unavailable';
+  reason?: 'not_published' | 'failed';
   bySite: Record<string, ArrivalSite>;
 }
 

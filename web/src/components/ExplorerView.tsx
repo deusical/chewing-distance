@@ -1,8 +1,8 @@
 import { Button } from './ui/Controls';
 import React, {
   useCallback,
-  useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -46,7 +46,7 @@ import {
   getLensDescriptor,
   getTypeByCode,
   inferV2PoiTypeCode,
-  poiMatchesLens,
+  TAXONOMY_DOMAINS,
 } from '../utils/taxonomy';
 import {
   formatCustomOriginId,
@@ -109,6 +109,20 @@ const SRC_SHORT: Record<string, string> = {
   gov: 'GOV',
 };
 
+function matchesDestinationQuery(item: EvaluatedPoi, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const p = item.poi;
+  return [p.name, p.addr, p.cuisine, getTypeByCode(p.t)?.label, p.tag]
+    .some((value) => value?.toLowerCase().includes(q));
+}
+
+function tooltipText(text: string): HTMLElement {
+  const content = document.createElement('span');
+  content.textContent = text;
+  return content;
+}
+
 export const ExplorerView: React.FC<ExplorerViewProps> = ({
   siteId,
   siteSummary,
@@ -138,19 +152,25 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   onOpenCommandModal,
   onJumpToCollection,
 }) => {
-  const [site, setSite] = useState<IndexedSite | null>(
+  const [loadedSite, setSite] = useState<IndexedSite | null>(
     () => getCachedSite(siteId) ?? null,
   );
-  const [loadingSite, setLoadingSite] = useState<boolean>(
-    () => !getCachedSite(siteId),
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const site = loadedSite?.id.toLowerCase() === siteId.trim().toLowerCase() ? loadedSite : null;
+  const [retryCount, setRetryCount] = useState(0);
+  const loadScope = JSON.stringify([siteId, lens, retryCount]);
+  const [bundleLoad, setBundleLoad] = useState<{
+    scope: string; status: 'loading' | 'ready' | 'error'; error?: string;
+  }>({ scope: loadScope, status: 'loading' });
+  const loadingSite = bundleLoad.scope !== loadScope || bundleLoad.status === 'loading';
+  const loadError = bundleLoad.scope === loadScope && bundleLoad.status === 'error'
+    ? bundleLoad.error ?? 'Walking data unavailable' : null;
+  const dataReady = !loadingSite && !loadError && site !== null;
   const [customOrigin, setCustomOrigin] = useState<CustomOriginPin | null>(null);
   const [basemap, setBasemap] = useState<BasemapMode>(
     theme === 'light' ? 'streets' : 'dark',
   );
   const [venueQuery, setVenueQuery] = useState('');
-  const [selectedPoiId, setSelectedPoiId] = useState<string | null>(null);
+  const [requestedPoiId, setSelectedPoiId] = useState<string | null>(null);
   const [dirTab, setDirTab] = useState<'reachable' | 'traps'>('reachable');
   const [visibleCount, setVisibleCount] = useState<number>(200);
 
@@ -162,6 +182,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
   const prevSiteIdRef = useRef<string>(siteId);
   const mapHostRef = useRef<HTMLDivElement>(null);
+  const directoryRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<L.Canvas | null>(null);
   const tileGroupRef = useRef<L.LayerGroup | null>(null);
@@ -175,11 +196,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const lastCenteredSiteRef = useRef<string | null>(null);
   const pendingInitialFitRef = useRef<(() => void) | null>(null);
   const resizeFitRef = useRef<(() => void) | null>(null);
-  const activeSiteRef = useRef<IndexedSite | null>(site);
-  activeSiteRef.current = site;
+  const activeSiteRef = useRef<IndexedSite | null>(null);
+  activeSiteRef.current = dataReady ? site : null;
 
-  const selectedPoiIdRef = useRef<string | null>(selectedPoiId);
-  selectedPoiIdRef.current = selectedPoiId;
+  const selectedPoiIdRef = useRef<string | null>(null);
 
   const onChangeOriginRef = useRef(onChangeOrigin);
   onChangeOriginRef.current = onChangeOrigin;
@@ -197,11 +217,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     () => getSiteCollectionContext(siteId, siteSummary, collections),
     [siteId, siteSummary, collections],
   );
-
-  // Reset pagination slice when active query or dataset slice changes
-  useEffect(() => {
-    setVisibleCount(200);
-  }, [siteId, lens, ownershipMode, srcFilter, dirTab, venueQuery]);
 
   // Don't reframe a changed walking query on subsequent layout resizes.
   useEffect(() => {
@@ -227,59 +242,27 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     }
 
     const cached = getCachedSite(siteId);
-    const normId = siteId.trim().toLowerCase();
-    const curSite = activeSiteRef.current;
-    const alreadyLoadedForSite =
-      !isSiteChange &&
-      curSite !== null &&
-      (curSite.id === siteId || curSite.id.toLowerCase() === normId);
-
     if (isSiteChange) {
-      if (cached) {
-        setSite(cached);
-        setLoadingSite(false);
-      } else {
-        setSite(null);
-        setLoadingSite(true);
-      }
-    } else if (!alreadyLoadedForSite) {
-      if (cached) {
-        setSite(cached);
-        setLoadingSite(false);
-      } else {
-        setLoadingSite(true);
-      }
+      setSite(cached ?? null);
     }
-    setLoadError(null);
+    setBundleLoad({ scope: loadScope, status: 'loading' });
 
     fetchSiteBundle(siteId, lens, { summary: siteSummary })
       .then((loaded) => {
         if (cancelled) return;
         setSite((prev) => (prev === loaded ? prev : loaded));
-        setLoadingSite(false);
+        setBundleLoad({ scope: loadScope, status: 'ready' });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setLoadingSite(false);
-        setLoadError(
-          err instanceof Error ? err.message : 'Failed to load campus data',
-        );
+        setBundleLoad({ scope: loadScope, status: 'error',
+          error: err instanceof Error ? err.message : 'Failed to load walking data' });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [siteId, lens, siteSummary]);
-
-  // Clear selectedPoiId only if the selected POI no longer matches the active lens
-  useEffect(() => {
-    if (!site || !selectedPoiId) return;
-    const selectedPoi = site.pois.find((p) => p.id === selectedPoiId);
-    if (selectedPoi && !poiMatchesLens(selectedPoi, lens)) {
-      selectedPoiIdRef.current = null;
-      setSelectedPoiId(null);
-    }
-  }, [site, lens, selectedPoiId]);
+  }, [siteId, lens, siteSummary, loadScope]);
 
   // Normalize originId when switching to a campus where previous originId doesn't exist
   useEffect(() => {
@@ -409,12 +392,22 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [site?.id, site?.adjHead, originId, customOrigin, walkMps]);
 
+  const coverageLimit = Math.min(siteSummary?.valid_until_min ?? Infinity,
+    dijkstraState?.origin.kind === 'border' ? dijkstraState.origin.border?.valid_until_min ?? Infinity : Infinity);
+  const outsideCoverage = effectiveWalkMins > coverageLimit;
+
   // 2. Live reachable counts per taxonomy leaf code across ALL unrestricted POIs on `site`
   //    (independent of `lens` so RefineLensPicker shows live counts for every group & leaf type)
   const liveCodeCounts = useMemo<ReadonlyMap<number, number> | null>(() => {
-    if (!site || !dijkstraState) return null;
+    if (!dataReady || !site || !dijkstraState || outsideCoverage) return null;
     const { origin, dj } = dijkstraState;
     const counts = new Map<number, number>();
+    // Explicit zero only for a domain whose data was actually loaded.
+    for (const domain of TAXONOMY_DOMAINS) {
+      if (site.loadedDomains?.has(domain.domain)) {
+        for (const code of domain.codes) counts.set(code, 0);
+      }
+    }
 
     for (let i = 0; i < site.pois.length; i++) {
       const p = site.pois[i];
@@ -451,12 +444,12 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
       if (walkS / 60 <= effectiveWalkMins) {
         const tCode = typeof p.t === 'number' ? p.t : inferV2PoiTypeCode(p);
-        counts.set(tCode, (counts.get(tCode) ?? 0) + 1);
+        if (counts.has(tCode)) counts.set(tCode, counts.get(tCode)! + 1);
       }
     }
 
     return counts;
-  }, [site, dijkstraState, effectiveWalkMins, ownershipMode, srcFilter, walkMps]);
+  }, [dataReady, site, dijkstraState, effectiveWalkMins, ownershipMode, srcFilter, walkMps, outsideCoverage]);
 
   // 3. O(1) per-POI evaluation against active `lens` and `effectiveWalkMins`
   const routingState = useMemo<{
@@ -465,7 +458,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     evalPois: EvaluatedPoi[];
     kpi: ReturnType<typeof evaluatePois>['kpi'];
   } | null>(() => {
-    if (!site || !dijkstraState) return null;
+    if (!dataReady || !site || !dijkstraState) return null;
     const t0 = performance.now();
     const { evalPois, kpi } = evaluatePois(
       site,
@@ -489,6 +482,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       kpi,
     };
   }, [
+    dataReady,
     site,
     dijkstraState,
     effectiveWalkMins,
@@ -498,6 +492,43 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     showCircle,
     walkMps,
   ]);
+
+  // Keep directory, selection and route on the same current result set.
+  // Sorting a few thousand evaluated destinations is cheap compared with routing;
+  // deferred rows could otherwise select a destination from a previous query.
+  const directoryItems = useMemo(() => {
+    const traps = showCircle && dirTab === 'traps';
+    return (routingState?.evalPois ?? [])
+      .filter((item) => (traps ? item.crowTrap : item.reachable) && matchesDestinationQuery(item, venueQuery))
+      .sort((a, b) => a.walkMin - b.walkMin);
+  }, [routingState, showCircle, dirTab, venueQuery]);
+  const selectedIndex = directoryItems.findIndex((item) => item.poi.id === requestedPoiId);
+  const selectedPoi = selectedIndex >= 0 ? directoryItems[selectedIndex] : null;
+  const selectedPoiId = selectedPoi?.poi.id ?? null;
+  selectedPoiIdRef.current = selectedPoiId;
+  // A selected map marker can be outside the current page of directory results.
+  const renderedCount = Math.max(visibleCount, selectedIndex + 1);
+
+  useLayoutEffect(() => {
+    setVisibleCount(200);
+    if (directoryRef.current) directoryRef.current.scrollTop = 0;
+  }, [directoryItems]);
+
+  useEffect(() => {
+    // Preserve the requested ID while loading another lens, then reconcile it
+    // against the actual result set. Never draw an unverified route meanwhile.
+    if (!loadingSite && requestedPoiId !== null && selectedPoiId === null) {
+      setSelectedPoiId(null);
+    }
+  }, [loadingSite, requestedPoiId, selectedPoiId]);
+
+  const selectMapPoi = useCallback((item: EvaluatedPoi) => {
+    // Map markers include results outside the active directory search/tab.
+    // Reveal their own result set so the locked route has a corresponding row.
+    setDirTab(item.crowTrap ? 'traps' : 'reachable');
+    setVenueQuery((query) => matchesDestinationQuery(item, query) ? query : '');
+    setSelectedPoiId(item.poi.id);
+  }, []);
 
   // Border-mode crow-flies barrier contours (Marching Squares iso-distance loops)
   const activeBorder =
@@ -516,9 +547,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     (item: EvaluatedPoi | null) => {
       const layers = layersRef.current;
       const renderer = canvasRef.current;
-      if (!layers || !renderer || !site || !routingState) return;
+      if (!layers || !renderer) return;
       layers.route.clearLayers();
-      if (!item) return;
+      if (!item || !site || !routingState) return;
 
       const coords = buildRouteToPoi(
         site,
@@ -555,17 +586,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     const map = mapRef.current;
     const renderer = canvasRef.current;
     const layers = layersRef.current;
-    if (!map || !renderer || !layers || !site || !routingState ||
-        site.id.toLowerCase() !== siteId.trim().toLowerCase()) return;
-
-    const { origin, dj, evalPois } = routingState;
-    const limitM = effectiveWalkMins * walkMps * 60;
+    if (!map || !renderer || !layers) return;
 
     layers.context.clearLayers();
     layers.network.clearLayers();
     layers.origin.clearLayers();
     layers.poi.clearLayers();
     layers.route.clearLayers();
+    if (!site || !routingState) return;
+
+    const { origin, dj, evalPois } = routingState;
+    const limitM = effectiveWalkMins * walkMps * 60;
 
     // 1. Context Polygons (e.g. SFO Airport exclusion) & Barrier Fences
     if (site.context_polygons) {
@@ -803,16 +834,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         fillOpacity: 0.96,
       }).addTo(layers.poi);
       m.bindTooltip(
-        `${item.poi.name} · ${item.walkMin.toFixed(1)} min actual walk (crow-flies barrier trap)`,
+        tooltipText(`${item.poi.name} · ${item.walkMin.toFixed(1)} min actual walk (crow-flies barrier trap)`),
         { direction: 'top', offset: [0, -5] },
       );
       m.on('mouseover', () => drawRoute(item));
       m.on('mouseout', restoreLockedRoute);
       m.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
-        selectedPoiIdRef.current = item.poi.id;
-        setSelectedPoiId(item.poi.id);
-        drawRoute(item);
+        selectMapPoi(item);
       });
     }
 
@@ -829,16 +858,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         fillOpacity: 0.96,
       }).addTo(layers.poi);
       m.bindTooltip(
-        `${item.poi.name} · ${item.walkMin.toFixed(1)} min (${Math.round(item.walkDistM)} m)`,
+        tooltipText(`${item.poi.name} · ${item.walkMin.toFixed(1)} min (${Math.round(item.walkDistM)} m)`),
         { direction: 'top', offset: [0, -5] },
       );
       m.on('mouseover', () => drawRoute(item));
       m.on('mouseout', restoreLockedRoute);
       m.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
-        selectedPoiIdRef.current = item.poi.id;
-        setSelectedPoiId(item.poi.id);
-        drawRoute(item);
+        selectMapPoi(item);
       });
     }
 
@@ -857,17 +884,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     theme,
     basemap,
     drawRoute,
+    selectMapPoi,
   ]);
 
   // Lightweight route-only sync on POI selection changes (<0.2 ms, zero network/pin rebuilds)
   useEffect(() => {
-    if (!routingState || !selectedPoiId) {
-      drawRoute(null);
-      return;
-    }
-    const locked = routingState.evalPois.find((x) => x.poi.id === selectedPoiId);
-    drawRoute(locked ?? null);
-  }, [selectedPoiId, routingState, drawRoute]);
+    drawRoute(selectedPoi);
+  }, [selectedPoi, directoryItems, drawRoute]);
 
   const handleResetToBorder = useCallback(() => {
     if (!site) return;
@@ -877,47 +900,16 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         ? `point:${site.point_presets[0].id}`
         : '';
     if (fallback) {
-      selectedPoiIdRef.current = null;
-      setSelectedPoiId(null);
       setCustomOrigin(null);
       onChangeOrigin(fallback);
     }
   }, [site, onChangeOrigin]);
 
-  // Deferred values keep walk-budget slider and search input at 60fps on 2,700-POI campuses
-  const deferredRoutingState = useDeferredValue(routingState);
-  const deferredVenueQuery = useDeferredValue(venueQuery);
-
-  // Directory items sorted by shortest walk time
-  const directoryItems = useMemo(() => {
-    if (!deferredRoutingState) return [];
-    const base =
-      showCircle && dirTab === 'traps'
-        ? deferredRoutingState.evalPois.filter((x) => x.crowTrap)
-        : deferredRoutingState.evalPois.filter((x) => x.reachable);
-
-    base.sort((a, b) => a.walkMin - b.walkMin);
-
-    const q = deferredVenueQuery.trim().toLowerCase();
-    if (!q) return base;
-    return base.filter((x) => {
-      const p = x.poi;
-      const typeLabel = getTypeByCode(p.t)?.label ?? '';
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.addr ?? '').toLowerCase().includes(q) ||
-        (p.cuisine ?? '').toLowerCase().includes(q) ||
-        typeLabel.toLowerCase().includes(q) ||
-        (p.tag ?? '').toLowerCase().includes(q)
-      );
-    });
-  }, [deferredRoutingState, showCircle, dirTab, deferredVenueQuery]);
-
   useEffect(() => {
-    if (!showCircle && dirTab === 'traps') {
+    if (dirTab === 'traps' && (!showCircle || (routingState && routingState.kpi.barrierTrapCount === 0))) {
       setDirTab('reachable');
     }
-  }, [showCircle, dirTab]);
+  }, [showCircle, dirTab, routingState]);
 
   const kpi = routingState?.kpi;
   const hasFence = Boolean(site?.context_lines && site.context_lines.length > 0);
@@ -998,7 +990,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           onClick={() => setMobilePane('list')}
         >
           <List size={13} />
-          <span>List ({kpi?.reachableCount ?? 0})</span>
+          <span>List ({kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount : '—'})</span>
         </button>
       </div>
 
@@ -1064,10 +1056,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             <div className="kpi-banner-top">
               <div className="kpi-primary">
                 <div className="kpi-hero-num">
-                  {kpi ? kpi.reachableCount.toLocaleString() : '—'}
+                  {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
                 </div>
                 <div className="kpi-hero-cap">
-                  {activeLensDesc.nounPlural} within {effectiveWalkMins} min
+                  {activeLensDesc.nounPlural} within {effectiveWalkMins} min{outsideCoverage && ' in available data'}
                 </div>
               </div>
 
@@ -1121,6 +1113,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 )}
               </div>
             )}
+            {outsideCoverage && kpi && <div className="hint-text" role="status">
+              Coverage may be incomplete beyond {coverageLimit} min; results reflect available data only.
+            </div>}
           </div>
 
           {/* Switch 2: shared multi-select lens (domains, groups, leaf types) with live counts */}
@@ -1180,8 +1175,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 aria-label="Walking start: boundary, landmark or custom pin"
                 value={routingState?.origin.id ?? originId}
                 onChange={(e) => {
-                  selectedPoiIdRef.current = null;
-                  setSelectedPoiId(null);
                   onChangeOrigin(e.target.value);
                 }}
                 disabled={!site}
@@ -1487,8 +1480,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             className="tabular"
             style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}
           >
-            {directoryItems.length > visibleCount
-              ? `${visibleCount} of ${directoryItems.length.toLocaleString()}`
+            {!dataReady ? (loadingSite ? 'Loading…' : 'Unavailable') : directoryItems.length > renderedCount
+              ? `${renderedCount} of ${directoryItems.length.toLocaleString()}`
               : `${directoryItems.length.toLocaleString()} places`}
           </span>
           {showCircle && kpi && kpi.barrierTrapCount > 0 && (
@@ -1508,7 +1501,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </div>
 
         {/* Ranked Venue Directory */}
-        <div className="poi-directory">
+        <div className="poi-directory" ref={directoryRef}>
           {loadError && (
             <div
               style={{
@@ -1517,11 +1510,12 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 fontSize: 12.5,
               }}
             >
-              {loadError}
+              <div role="alert">{loadError}</div>
+              <Button type="button" onClick={() => setRetryCount((count) => count + 1)}>Retry</Button>
             </div>
           )}
 
-          {directoryItems.slice(0, visibleCount).map((item) => {
+          {directoryItems.slice(0, renderedCount).map((item) => {
             const p = item.poi;
             const isSelected = selectedPoiId === p.id;
             const isTrap = item.crowTrap && !item.reachable;
@@ -1605,7 +1599,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     />
                     <span className="poi-title">{p.name}</span>
                     <span className="own-tag">
-                      {p.ch === 1 ? 'Chain' : 'Indie'}
+                      {p.ch === 1 ? 'Chain' : 'Not marked as chain'}
                     </span>
                     {Boolean(p.dining) && (
                       <span className="own-tag">Campus Dining</span>
@@ -1671,13 +1665,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             );
           })}
 
-          {directoryItems.length > visibleCount && (
+          {directoryItems.length > renderedCount && (
             <button
               type="button"
               className="load-more-btn"
-              onClick={() => setVisibleCount((c) => c + 250)}
+              onClick={() => setVisibleCount((c) => Math.max(c, renderedCount) + 250)}
             >
-              Show {Math.min(250, directoryItems.length - visibleCount)} more
+              Show {Math.min(250, directoryItems.length - renderedCount)} more
             </button>
           )}
 
@@ -1693,7 +1687,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 ? 'No matching places.'
                 : dirTab === 'traps' && showCircle
                   ? 'No matching places beyond walking reach.'
-                  : <>No matching {activeLensDesc.nounPlural} within a{' '}
+                  : <>No matching {activeLensDesc.nounPlural}{outsideCoverage ? ' in available data' : ''} within a{' '}
                     {effectiveWalkMins}-minute walk. Try a longer walk or a different starting point.</>}
             </div>
           )}
@@ -1704,7 +1698,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       <main className="map-stage">
         <div className="map-top-bar">
           <div className="map-hint-pill">
-            {selectedPoiId
+            {loadError ? 'Walking data unavailable' : loadingSite ? 'Loading walking data…' : selectedPoiId
               ? 'Click empty map to clear route'
               : 'Click map to set walking start'}
           </div>
@@ -1736,6 +1730,15 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             <span>Loading walking data…</span>
           </div>
         )}
+        {loadError && (
+          <div className="map-loading-badge">
+            <span role="status">Walking data unavailable</span>
+            <Button type="button" onClick={() => setRetryCount((count) => count + 1)}>Retry</Button>
+          </div>
+        )}
+        {outsideCoverage && dataReady && <div className="map-loading-badge" role="status">
+          Coverage may be incomplete beyond {coverageLimit} min
+        </div>}
 
         <div ref={mapHostRef} className="leaflet-host" />
 

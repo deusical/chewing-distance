@@ -26,7 +26,6 @@ import {
   computeLogTicks,
   formatBubbleRatio,
   getCompareSlotColor,
-  getEatsPer1k,
   getExactLensCountForSite,
   getLensDataStatus,
   projectScaleValue,
@@ -39,6 +38,7 @@ import {
 } from '../utils/taxonomy';
 import { LensPicker } from './LensPicker';
 import { CompareSpatialMap } from './CompareSpatialMap';
+import { assertCompareDomainCoverage, bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve } from '../utils/compareMeasurements';
 import { MAX_COMPARE_SITES } from '../utils/urlState';
 import type {
   CollectionsManifest,
@@ -94,7 +94,6 @@ const PRESET_MATCHUPS: { label: string; ids: string[] }[] = [
 ];
 
 const MILESTONES = [5, 10, 15, 20, 25] as const;
-const ZERO_CURVE_26: number[] = new Array<number>(26).fill(0);
 
 function makeCurveCacheKey(
   siteId: string,
@@ -102,7 +101,7 @@ function makeCurveCacheKey(
   normLens: string,
   walkMps: number,
 ): string {
-  return `${siteId}::${originMode}::${normLens}::${walkMps.toFixed(3)}`;
+  return `${siteId}::${originMode}::${normLens}::${walkMps}`;
 }
 
 function getTokenInstantCurve(
@@ -111,15 +110,11 @@ function getTokenInstantCurve(
   token: string,
   groupMetrics?: NormalizedGroupMetrics | null,
 ): number[] | null {
-  if (token === 'food') {
-    return originMode === 'border'
-      ? site.curve_border_broad_0_25
-      : site.curve_point_broad_0_25;
-  }
-  if (token === 'food.meals') {
-    return originMode === 'border'
-      ? site.curve_border_strict_0_25
-      : site.curve_point_strict_0_25;
+  if (token === 'food' || token === 'food.meals') {
+    const curve = token === 'food'
+      ? (originMode === 'border' ? site.curve_border_broad_0_25 : site.curve_point_broad_0_25)
+      : (originMode === 'border' ? site.curve_border_strict_0_25 : site.curve_point_strict_0_25);
+    return isCompareCurve(curve) ? curve : null;
   }
 
   const domain = getDomainById(token)?.domain;
@@ -133,7 +128,7 @@ function getTokenInstantCurve(
           groupMetrics?.bySite[site.id.toLowerCase()]?.[token];
         return originMode === 'border' ? gm?.curve_border_0_25 : gm?.curve_point_0_25;
       })();
-  return Array.isArray(curve) && curve.length >= 26 ? curve : null;
+  return isCompareCurve(curve) ? curve : null;
 }
 
 const SWEET_GROUP_TOKENS = ['food.coffee', 'food.boba', 'food.sweet'];
@@ -161,16 +156,17 @@ function getInstantCurve(
       ) {
         const broad = getTokenInstantCurve(site, originMode, 'food', groupMetrics);
         const strict = getTokenInstantCurve(site, originMode, 'food.meals', groupMetrics);
-        return broad && strict
-          ? broad.map((v, i) => Math.max(0, v - (strict[i] ?? 0)))
-          : null;
+        const derived = broad && strict ? broad.map((v, i) => v - strict[i]) : null;
+        return isCompareCurve(derived) ? derived : null;
       }
       return null;
     }
     curves.push(curve);
   }
   if (curves.length === 1) return curves[0];
-  return curves[0].map((_, i) => curves.reduce((sum, c) => sum + (c[i] ?? 0), 0));
+  if (curves.length === 0) return null;
+  const combined = curves[0].map((_, i) => curves.reduce((sum, c) => sum + c[i], 0));
+  return isCompareCurve(combined) ? combined : null;
 }
 
 function niceMaxTicks(maxVal: number): number[] {
@@ -228,8 +224,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const [failedCurveKeys, setFailedCurveKeys] = useState<
     Record<string, boolean>
   >({});
-  // Holds the previous stable render so curves stay steady at opacity 0.45 while loading
-  const lastStableCurvesRef = useRef<Record<string, number[]>>({});
 
   const [hoverMin, setHoverMin] = useState<number | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
@@ -313,17 +307,17 @@ export const CompareView: React.FC<CompareViewProps> = ({
       .map((id, slotIdx) => {
         const site = byId.get(id);
         if (!site) return null;
-        const instant = getInstantCurve(site, originMode, normLens, groupMetrics);
+        const unavailable = !hasPublishedCompareDomains(site, normLens);
+        const instant = unavailable ? null : getInstantCurve(site, originMode, normLens, groupMetrics);
         const key = makeCurveCacheKey(site.id, originMode, normLens, walkMps);
-        const exactCurve =
-          instant ??
-          curveCache[key] ??
-          (failedCurveKeys[key] ? ZERO_CURVE_26 : null);
+        const exactCurve = unavailable ? null : instant ?? curveCache[key] ?? null;
         return {
           site,
           slotIdx,
           key,
           exactCurve,
+          failed: exactCurve === null && !!failedCurveKeys[key],
+          unavailable,
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
@@ -340,7 +334,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const pendingSites = useMemo(
     () => compareMode === 'curves'
-      ? comparedEntries.filter((e) => e.exactCurve === null).map((e) => e.site)
+      ? comparedEntries.filter((e) => e.exactCurve === null && !e.failed && !e.unavailable).map((e) => e.site)
       : [],
     [comparedEntries, compareMode],
   );
@@ -373,6 +367,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           const loaded = await fetchSiteBundle(site.id, normLens, {
             summary: site,
           });
+          assertCompareDomainCoverage(site, loaded, normLens);
           const resolved = resolveOrigin(
             loaded,
             originMode === 'border' ? 'border:__first__' : 'point:__first__',
@@ -387,6 +382,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             normLens,
             walkMps,
           );
+          if (!isCompareCurve(curve)) throw new Error('Invalid reachability curve');
           return { key, curve };
         }),
       );
@@ -426,23 +422,17 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [pendingSignature, originMode, normLens, walkMps]);
 
   const selectedSeries = useMemo(() => {
-    return comparedEntries.map(({ site, slotIdx, exactCurve }) => {
-      const fallbackCurve =
-        lastStableCurvesRef.current[site.id] ??
-        (originMode === 'border'
-          ? site.curve_border_broad_0_25
-          : site.curve_point_broad_0_25);
-      // Hold previous render across all series while computing to prevent intermediate Y-axis jumps
-      const curve = loadingCurves ? fallbackCurve : (exactCurve ?? fallbackCurve);
+    return comparedEntries.map(({ site, slotIdx, exactCurve, failed, unavailable, key }) => {
       return {
         site,
+        key,
         slotIdx,
         color: getCompareSlotColor(slotIdx, theme),
-        curve,
-        hasExactCurve: exactCurve !== null && !loadingCurves,
+        curve: coveredCompareCurve(exactCurve, site.valid_until_min),
+        status: exactCurve !== null ? 'ready' as const : unavailable ? 'unavailable' as const : failed ? 'error' as const : 'loading' as const,
       };
     });
-  }, [comparedEntries, loadingCurves, originMode, theme]);
+  }, [comparedEntries, theme]);
 
   useEffect(() => {
     if (compareMode === 'maps' && selectedSeries.length > 2) {
@@ -450,15 +440,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
     }
   }, [compareMode, selectedSeries.length, onChangeCompareMode]);
 
-  // Snapshot stable exact curves once loading finishes so subsequent lens transitions hold cleanly
-  useEffect(() => {
-    if (loadingCurves) return;
-    const next: Record<string, number[]> = { ...lastStableCurvesRef.current };
-    for (const s of selectedSeries) {
-      next[s.site.id] = s.curve;
-    }
-    lastStableCurvesRef.current = next;
-  }, [loadingCurves, selectedSeries]);
+  const failedSeries = selectedSeries.filter((s) => s.status === 'error');
+  const unavailableSeries = selectedSeries.filter((s) => s.status === 'unavailable');
+  const retryCurves = () => setFailedCurveKeys((prev) => {
+    const next = { ...prev };
+    failedSeries.forEach(({ key }) => delete next[key]);
+    return next;
+  });
 
   const svgW = Math.max(320, Math.round(hostWidth));
   const isCompact = svgW < 620;
@@ -497,8 +485,9 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const endLabels = useMemo(() => {
     if (isCompact) return [];
     const raw = selectedSeries
+      .filter((s) => s.curve[25] !== undefined)
       .map((s) => {
-        const endVal = s.curve[25] ?? 0;
+        const endVal = s.curve[25];
         const anchorY = yScale(endVal);
         const displayName =
           s.site.short_name.length > 13
@@ -606,12 +595,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   // Best milestone values across compared schools for subtle highlight
   const bestAtMilestone = useMemo(() => {
-    const best: Record<number, number> = {};
+    const best: Record<number, number | undefined> = {};
     for (const m of MILESTONES) {
-      best[m] = Math.max(0, ...selectedSeries.map((s) => s.curve[m] ?? 0));
+      best[m] = selectedSeries.length === compareIds.length
+        ? bestCompareValue(selectedSeries.map((s) => s.curve[m])) : undefined;
     }
     return best;
-  }, [selectedSeries]);
+  }, [selectedSeries, compareIds.length]);
 
   const useCompactTickStyle = domainMax >= 10000;
   const availablePresets = PRESET_MATCHUPS.map((preset) => ({
@@ -998,6 +988,17 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   Computing exact {lensDesc.shortLabel} curves...
                 </span>
               )}
+              {failedSeries.length > 0 && (
+                <span role="alert" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--danger)', fontSize: 12 }}>
+                  Data unavailable: {failedSeries.map((s) => s.site.short_name).join(', ')}.
+                  <Button onClick={retryCurves}>Retry</Button>
+                </span>
+              )}
+              {unavailableSeries.length > 0 && (
+                <span role="status" style={{ color: 'var(--muted)', fontSize: 12 }}>
+                  Coverage unavailable for {unavailableSeries.map((s) => s.site.short_name).join(', ')}.
+                </span>
+              )}
 
               {/* Persistent Series Legend with Line Keys */}
               <div className="viz-legend">
@@ -1035,6 +1036,9 @@ export const CompareView: React.FC<CompareViewProps> = ({
             </div>
           </div>
 
+          {selectedSeries.some((s) => s.status === 'ready' && !coversCompareMinute(s.site.valid_until_min, 25)) && (
+            <p className="card-subtitle">Curves stop at each site's coverage limit. Values outside coverage are unavailable.</p>
+          )}
           <div
             ref={plotWrapRef}
             style={{ position: 'relative', width: '100%' }}
@@ -1149,15 +1153,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 strokeWidth={1}
               />
 
-              {/* Series Marks & Direct End-Labels (held at 0.45 opacity during fine-lens bundle fetch) */}
-              <g
-                style={{
-                  opacity: loadingCurves ? 0.45 : 1,
-                  transition: 'opacity 150ms ease',
-                }}
-              >
+              {/* Only plot measurements for the current query and covered minutes. */}
+              <g>
                 {/* 2px Series Lines + Ringed Milestone Markers */}
                 {selectedSeries.map((s) => {
+                  if (s.curve.length === 0) return null;
                   const d = s.curve
                     .slice(0, 26)
                     .map(
@@ -1176,17 +1176,23 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
-                      {MILESTONES.map((m) => (
+                      {MILESTONES.filter((m) => s.curve[m] !== undefined).map((m) => (
                         <circle
                           key={`ms-${s.site.id}-${m}`}
                           cx={xScale(m)}
-                          cy={yScale(s.curve[m] ?? 0)}
+                          cy={yScale(s.curve[m])}
                           r={4.2}
                           fill={s.color}
                           stroke="var(--chart-surface)"
                           strokeWidth={2}
                         />
                       ))}
+                      {s.curve.length < 26 && (
+                        <circle cx={xScale(s.curve.length - 1)} cy={yScale(s.curve[s.curve.length - 1])}
+                          r={4} fill="var(--chart-surface)" stroke={s.color} strokeWidth={2}>
+                          <title>{s.site.short_name}: coverage ends at {s.curve.length - 1} min</title>
+                        </circle>
+                      )}
                     </g>
                   );
                 })}
@@ -1230,10 +1236,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
               {/* Crosshair Overlay */}
               {hoverMin !== null && (
-                <g
-                  pointerEvents="none"
-                  style={{ opacity: loadingCurves ? 0.45 : 1 }}
-                >
+                <g pointerEvents="none">
                   <line
                     x1={xScale(hoverMin)}
                     y1={pad.top}
@@ -1242,11 +1245,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     stroke="var(--text-secondary)"
                     strokeWidth={1}
                   />
-                  {selectedSeries.map((s) => (
+                  {selectedSeries.filter((s) => s.curve[hoverMin] !== undefined).map((s) => (
                     <circle
                       key={`ch-${s.site.id}`}
                       cx={xScale(hoverMin)}
-                      cy={yScale(s.curve[hoverMin] ?? 0)}
+                      cy={yScale(s.curve[hoverMin])}
                       r={6}
                       fill={s.color}
                       stroke="var(--chart-surface)"
@@ -1261,6 +1264,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
             {hoverMin !== null && (
               <div
                 className="viz-tooltip"
+                role="status"
+                aria-live="polite"
                 style={
                   isCompact
                     ? {
@@ -1300,7 +1305,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   {[...selectedSeries]
                     .sort(
                       (a, b) =>
-                        (b.curve[hoverMin] ?? 0) - (a.curve[hoverMin] ?? 0),
+                        (b.curve[hoverMin] ?? -1) - (a.curve[hoverMin] ?? -1),
                     )
                     .map((s) => (
                       <React.Fragment key={s.site.id}>
@@ -1308,14 +1313,14 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           className="viz-line-key"
                           style={{ background: s.color }}
                         />
-                        <strong
+                          <strong
                           style={{
                             color: 'var(--text)',
                             textAlign: 'right',
                             fontWeight: 700,
                           }}
                         >
-                          {(s.curve[hoverMin] ?? 0).toLocaleString()}
+                          {s.curve[hoverMin]?.toLocaleString() ?? (s.status === 'loading' ? 'Loading…' : '—')}
                         </strong>
                         <span
                           style={{
@@ -1325,7 +1330,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {s.site.short_name}
+                          {s.site.short_name}{s.status === 'error' || s.status === 'unavailable' ? ' (unavailable)' : s.status === 'ready' && s.curve[hoverMin] === undefined ? ' (outside coverage)' : ''}
                         </span>
                       </React.Fragment>
                     ))}
@@ -1343,16 +1348,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
             const colProfile = getCollectionProfile(ctx.collectionId, collections);
 
             const per1k =
-              colProfile.per1k &&
-              site.ug_enrollment &&
-              site.ug_enrollment > 0
-                ? normLens === 'food'
-                  ? getEatsPer1k(site, originMode, normLens, groupMetrics)
-                  : s.hasExactCurve
-                    ? ((s.curve[10] ?? 0) * 1000) / site.ug_enrollment
-                    : lensReady
-                      ? getEatsPer1k(site, originMode, normLens, groupMetrics)
-                      : null
+              colProfile.per1k && site.ug_enrollment && site.ug_enrollment > 0 && s.curve[10] !== undefined
+                ? (s.curve[10] * 1000) / site.ug_enrollment
                 : null;
 
             const barrierLost =
@@ -1365,7 +1362,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             const hitsPoolCeiling =
               !hasValidUntilCap &&
               lensDesc.domain === 'food' &&
-              (s.curve[25] ?? 0) >= site.total_pool_pois &&
+              s.curve[25] !== undefined && s.curve[25] >= site.total_pool_pois &&
               site.total_pool_pois > 25;
 
             return (
@@ -1435,19 +1432,15 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   {/* 5m / 10m / 15m / 20m / 25m Milestone Strip */}
                   <div
                     className="milestone-strip"
-                    style={{
-                      opacity: loadingCurves ? 0.45 : 1,
-                      transition: 'opacity 150ms ease',
-                    }}
                   >
                     {MILESTONES.map((m) => {
-                      const val = s.curve[m] ?? 0;
-                      const isBest = selectedSeries.length > 1 && val > 0 && val === bestAtMilestone[m];
+                      const val = s.curve[m];
+                      const isBest = val !== undefined && val > 0 && val === bestAtMilestone[m];
                       return (
                         <div key={m}>
                           <div className="ms-lbl">{m}m</div>
-                          <div className="ms-val" data-best={isBest}>
-                            {val.toLocaleString()}
+                          <div className="ms-val" data-best={isBest} title={val === undefined ? (s.status === 'loading' ? 'Loading' : s.status === 'ready' ? 'Outside coverage' : 'Data unavailable') : undefined}>
+                            {val?.toLocaleString() ?? '—'}
                           </div>
                         </div>
                       );
@@ -1471,7 +1464,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         Not marked as chains (food, 10m)
                       </span>
                       <strong style={{ color: 'var(--text)' }}>
-                        {site.indie_pct_10m.toFixed(1)}%
+                        {coversCompareMinute(site.valid_until_min, 10) ? `${site.indie_pct_10m.toFixed(1)}%` : '—'}
                       </strong>
                     </div>
                     <div className="metric-kv-row">
@@ -1479,7 +1472,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         Bubble ratio (boundary / point)
                       </span>
                       <strong style={{ color: 'var(--text)' }}>
-                        {lensReady
+                        {lensReady && coversCompareMinute(site.valid_until_min, 10)
                           ? formatBubbleRatio(site, normLens, groupMetrics)
                           : '—'}
                       </strong>
@@ -1489,7 +1482,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         Unreachable within 810 m
                       </span>
                       <strong style={{ color: 'var(--text)' }}>
-                        {barrierLost.toLocaleString()} places
+                        {coversCompareMinute(site.valid_until_min, 10) ? `${barrierLost.toLocaleString()} places` : '—'}
                       </strong>
                     </div>
                     {colProfile.enrollment && site.ug_enrollment != null && (
@@ -1504,10 +1497,15 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     )}
                   </div>
 
+                  {s.status !== 'ready' && (
+                    <div className="compare-card-footnote">
+                      {s.status === 'loading' ? 'Computing this curve…' : 'Curve data unavailable.'}
+                    </div>
+                  )}
                   {(hasValidUntilCap || hitsPoolCeiling) && (
                     <div className="compare-card-footnote">
                       {hasValidUntilCap
-                        ? `Coverage may be incomplete beyond ~${Math.floor(site.valid_until_min!)} min (${site.total_pool_pois.toLocaleString()} places in dataset).`
+                        ? `Coverage ends at ${site.valid_until_min} min; later values unavailable.`
                         : `Curve reaches the dataset limit (${site.total_pool_pois.toLocaleString()} places) by 25 min.`}
                     </div>
                   )}

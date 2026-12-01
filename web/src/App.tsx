@@ -121,16 +121,16 @@ export const App: React.FC = () => {
     if (typeMetricsNeeded && typeMetricsStatus === 'idle') loadTypeMetrics(false);
   }, [typeMetricsNeeded, typeMetricsStatus, loadTypeMetrics]);
 
-  // The additional arrival index is optional on old releases. Keep old metrics
-  // working if it is absent, and fetch only when an analytical view needs it.
-  const arrivalStatus = groupMetrics.arrivalMetrics?.status ?? 'idle';
+  // Rankings requests the optional index only for measurements that benefit from it.
+  const arrivalRequestRef = useRef(false);
   const loadArrivalMetrics = useCallback(() => {
+    if (arrivalRequestRef.current) return;
+    arrivalRequestRef.current = true;
     setGroupMetrics(prev => ({ ...prev, arrivalMetrics: { status: 'loading', bySite: {} } }));
-    fetchArrivalMetrics().then(arrivalMetrics => setGroupMetrics(prev => ({ ...prev, arrivalMetrics })));
+    fetchArrivalMetrics().then(arrivalMetrics => {
+      setGroupMetrics(prev => ({ ...prev, arrivalMetrics }));
+    }).finally(() => { arrivalRequestRef.current = false; });
   }, []);
-  useEffect(() => {
-    if (urlState.view === 'rankings' && arrivalStatus === 'idle') loadArrivalMetrics();
-  }, [urlState.view, arrivalStatus, loadArrivalMetrics]);
 
   // Browser Back / Forward support
   useEffect(() => {
@@ -496,7 +496,7 @@ export const App: React.FC = () => {
               setUrlState((s) => ({ ...s, rankingsSort, rankingsSortAsc }))
             }
             onRetryTypeMetrics={() => loadTypeMetrics(true)}
-            onRetryArrivalMetrics={loadArrivalMetrics}
+            onLoadArrivalMetrics={loadArrivalMetrics}
             onExploreSite={jumpToExplorer}
             onToggleCompare={toggleCompare}
           />

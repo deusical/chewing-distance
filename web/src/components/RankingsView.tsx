@@ -3,7 +3,7 @@ import { MeasurementPicker } from './MeasurementPicker';
 import { QuerySelect } from './QueryFields';
 import { WorkspaceSplitHandle, PaneExpandButton } from './WorkspaceControls';
 import { RequirementsPanel, CustomColumnsPanel } from './RequirementsPanel';
-import { buildAnalyticsCsv, downloadAnalyticsCsv, customMetricColumnLabel, evaluateRequirements, formatAnalyticalValue, type Requirement, type CustomMetricColumn } from '../utils/analyticalWorkspace';
+import { buildAnalyticsCsv, downloadAnalyticsCsv, customMetricColumnLabel, evaluateRequirements, formatAnalyticalValue, requirementQuery, type Requirement, type CustomMetricColumn } from '../utils/analyticalWorkspace';
 import { measurementQuery, formatQueryValue, formatQueryResult, lowerIsBetter, type MetricQuery, type PrimaryMeasurement } from '../utils/metricEngine';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,6 +51,7 @@ import {
   getEatsPer1k,
   getExactLensCountForSite,
   getLensDataStatus,
+  needsArrivalMetrics,
   measurementLabel,
   evaluateAccessibilityMetric,
   getPrimaryMeasurementResult,
@@ -97,7 +98,7 @@ export interface RankingsViewProps {
   onChangeRequirements?: (value: Requirement[]) => void;
   onChangeCustomColumns?: (value: CustomMetricColumn[]) => void;
   onChangeRequirementFilter?: (value: RequirementFilter) => void;
-  onRetryArrivalMetrics?: () => void;
+  onLoadArrivalMetrics?: () => void;
   stateFilter?: string;
   studioMode?: 'map' | 'scatter';
   mapMetric?: UsMapMetric;
@@ -144,7 +145,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   requirements: requirementsProp,
   customColumns: customColumnsProp,
   requirementFilter: requirementFilterProp,
-  onChangeRequirements, onChangeCustomColumns, onChangeRequirementFilter, onRetryArrivalMetrics,
+  onChangeRequirements, onChangeCustomColumns, onChangeRequirementFilter, onLoadArrivalMetrics,
   stateFilter: stateFilterProp,
   studioMode: studioModeProp,
   mapMetric: mapMetricProp,
@@ -276,8 +277,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const sortAsc = sortCol !== rawSortCol ? false : rawSortAsc;
 
   const lensDesc = useMemo(() => getLensDescriptor(lens), [lens]);
-  const legacyLensStatus = getLensDataStatus(lens, groupMetrics);
-  const lensStatus = groupMetrics?.arrivalMetrics?.status === 'ready' ? 'ready' : legacyLensStatus;
+  const lensStatus = getLensDataStatus(lens, groupMetrics);
   const isDefaultFoodLens = lens === 'food';
   // Explicit, user-chosen fallback when per-type numbers are unavailable: the parent groups.
   const parentGroupLens = useMemo(
@@ -474,6 +474,19 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   ]);
 
   const requirementResults = useMemo(() => new Map(scopedSites.map(site => [site.id, evaluateRequirements(site, requirements, evaluate)])), [scopedSites, requirements, evaluate]);
+  const activeQueries = useMemo(() => [primaryQuery, ...requirements.map(requirementQuery), ...customColumns.map(c => c.query)], [primaryQuery, requirements, customColumns]);
+  const arrivalStatus = groupMetrics?.arrivalMetrics?.status ?? 'idle';
+  const arrivalNeeded = useMemo(() => arrivalStatus !== 'ready' &&
+    activeQueries.some(q => scopedSites.some(site => needsArrivalMetrics(site, q, groupMetrics))),
+    [activeQueries, scopedSites, groupMetrics, arrivalStatus]);
+  useEffect(() => {
+    if (arrivalNeeded && arrivalStatus === 'idle') onLoadArrivalMetrics?.();
+  }, [arrivalNeeded, arrivalStatus, onLoadArrivalMetrics]);
+  const arrivalLoading = arrivalNeeded && (arrivalStatus === 'loading' || (arrivalStatus === 'idle' && !!onLoadArrivalMetrics));
+  const arrivalUnavailable = arrivalNeeded && arrivalStatus === 'unavailable';
+  const typeStatuses = activeQueries.map(q => getLensDataStatus(q.lens, groupMetrics));
+  const typeLoading = scopedSites.length > 0 && typeStatuses.includes('loading');
+  const typeUnavailable = scopedSites.length > 0 && typeStatuses.includes('unavailable');
   const requirementSummary = useMemo(() => {
     const summary = {pass:0,fail:0,unavailable:0};
     for (const r of requirementResults.values()) summary[r.status]++;
@@ -485,12 +498,12 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const selectedSite = filteredSites.find((s) => s.id === selectedSiteId);
   const activeSiteId = selectedSite?.id ?? null;
   useEffect(() => {
-    const loading = groupMetrics?.arrivalMetrics?.status === 'loading' || groupMetrics?.arrivalMetrics?.status === 'idle' || !groupMetrics?.arrivalMetrics || groupMetrics?.typeMetrics?.status === 'loading';
+    const loading = arrivalLoading || typeLoading;
     if (selectedSiteId && !activeSiteId && (!scopedSites.some(s => s.id === selectedSiteId) || !loading)) {
       setSelectedSiteId(null);
       setRowReveal(null);
     }
-  }, [activeSiteId, selectedSiteId, setSelectedSiteId, scopedSites, groupMetrics]);
+  }, [activeSiteId, selectedSiteId, setSelectedSiteId, scopedSites, arrivalLoading, typeLoading]);
 
   const selectFromVisualization = useCallback((id: string | null) => {
     setSelectedSiteId(id);
@@ -1036,11 +1049,14 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
           </section>
         ) : (
           <>
-            {(groupMetrics?.arrivalMetrics?.status === 'loading' || lensStatus === 'loading') && <div className="metric-data-notice" role="status"><Loader2 size={13} className="spin" /> Loading additional measurements. Known values remain available.</div>}
-            {(groupMetrics?.arrivalMetrics?.status === 'unavailable' || lensStatus === 'unavailable') && <div className="metric-data-notice" role="status">
-              <Info size={13} /> Some detailed measurements are unavailable in this release; existing exact metrics still work.
-              {groupMetrics?.arrivalMetrics?.status === 'unavailable' && onRetryArrivalMetrics && <Button  onClick={onRetryArrivalMetrics}>Retry arrival index</Button>}
-              {lensStatus === 'unavailable' && onRetryTypeMetrics && <Button  onClick={onRetryTypeMetrics}>Retry type index</Button>}
+            {(arrivalLoading || typeLoading) && <div className="metric-data-notice" role="status"><Loader2 size={13} className="spin" /> Loading additional measurements. Known values remain available.</div>}
+            {arrivalUnavailable && <div className="metric-data-notice" role="status">
+              <Info size={13} /> {groupMetrics?.arrivalMetrics?.reason === 'not_published' ? 'Detailed arrival data is not published for this release.' : 'Detailed arrival data could not be loaded.'} Available measurements remain exact; time measurements may use whole-minute resolution. Unavailable values are shown as —.
+              {groupMetrics?.arrivalMetrics?.reason !== 'not_published' && onLoadArrivalMetrics && <Button onClick={onLoadArrivalMetrics}>Retry arrival data</Button>}
+            </div>}
+            {typeUnavailable && <div className="metric-data-notice" role="status">
+              <Info size={13} /> Some selected place-type measurements are unavailable. Known values remain available.
+              {onRetryTypeMetrics && <Button onClick={onRetryTypeMetrics}>Retry type data</Button>}
               {lensStatus === 'unavailable' && <Button  onClick={() => setLens(parentGroupLens)}>Use {getLensDescriptor(parentGroupLens).shortLabel}</Button>}
             </div>}
             {/* Summary Stat Tiles (Proportional Figures per dataviz rules) */}

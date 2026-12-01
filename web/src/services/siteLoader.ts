@@ -542,15 +542,6 @@ async function fetchDomainShardPois(
   summary: SiteSummary,
   baseUrl: string,
 ): Promise<PoiRecord[]> {
-  // If `poi_hashes` map is explicitly provided and omits this domain, there are 0 POIs for this domain
-  if (
-    summary.poi_hashes &&
-    Object.keys(summary.poi_hashes).length > 0 &&
-    !summary.poi_hashes[domain]
-  ) {
-    return [];
-  }
-
   const key = `${normalizedId}:${domain}`;
   const inflight = inflightDomainShards.get(key);
   if (inflight) return inflight;
@@ -560,15 +551,18 @@ async function fetchDomainShardPois(
 
   const req = fetch(url)
     .then(async (res) => {
-      if (res.status === 404 || !isJsonResponse(res)) {
-        return [];
-      }
+      const label = `${domain} destinations for "${normalizedId}"`;
+      if (!res.ok) throw new Error(`Failed to load ${label} (${res.status})`);
+      assertJsonResponse(res, label);
       const payload = (await res.json()) as RawDomainPoisPayload;
       const rawPois = Array.isArray(payload)
         ? payload
         : Array.isArray(payload?.pois)
           ? payload.pois
-          : [];
+          : null;
+      if (!rawPois || (!Array.isArray(payload) && payload.domain != null && payload.domain !== domain)) {
+        throw new Error(`Invalid destination data for ${label}`);
+      }
       const domDef = getDomainById(domain);
       const fallbackCode = domDef ? domDef.codeRange[0] + 1 : 101;
       return rawPois.map((p) => {
@@ -604,8 +598,11 @@ export async function fetchSiteBundle(
 
   // Schema v3.0 Split Bundle Path (`graph_hash` present)
   if (summary?.graph_hash) {
-    const baseSite = await fetchOrGetSplitGraph(normalized, summary, baseUrl);
     const requiredDomains = getRequiredDomainsForLens(lens);
+    // Missing coverage is not an explicitly published empty shard.
+    const uncovered = requiredDomains.filter(d => summary.poi_hashes && !summary.poi_hashes[d]);
+    if (uncovered.length) throw new Error(`Destination data unavailable for "${normalized}": ${uncovered.join(', ')}`);
+    const baseSite = await fetchOrGetSplitGraph(normalized, summary, baseUrl);
     const currentLoaded = baseSite.loadedDomains ?? new Set<string>();
     const missing = requiredDomains.filter((d) => !currentLoaded.has(d));
 

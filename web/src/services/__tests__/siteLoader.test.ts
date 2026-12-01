@@ -370,14 +370,32 @@ describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
     expect(res3.adjHead).toBe(res1.adjHead);
     expect(res3.pois).toBe(res2.pois);
 
-    // 4. Domain omitted from `poi_hashes` (`transit.rail`) short-circuits with 0 network calls
-    const res4 = await fetchSiteBundle('mock_v3', 'transit.rail', {
+    // 4. Unpublished domain is unavailable, not a covered zero.
+    await expect(fetchSiteBundle('mock_v3', 'transit.rail', {
       summary: MOCK_V3_SUMMARY,
       baseUrl: 'https://data.chewing.dxli.dev',
-    });
+    })).rejects.toThrow('Destination data unavailable');
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(res4.loadedDomains?.has('transit')).toBe(true);
-    expect(res4.adjHead).toBe(res1.adjHead);
+    expect(getCachedSite('mock_v3')?.loadedDomains?.has('transit')).toBe(false);
+  });
+
+  it('does not cache failed shards as empty; a retry can load a genuine empty shard', async () => {
+    let response = () => new Response('Not found', { status: 404 });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/graph.') ? jsonResponse(MOCK_RAW_GRAPH) : response()) as unknown as typeof fetch;
+    const load = () => fetchSiteBundle('mock_v3', 'food', { summary: MOCK_V3_SUMMARY });
+    await expect(load()).rejects.toThrow('404');
+    expect(getCachedSite('mock_v3')?.loadedDomains?.has('food')).toBe(false);
+    response = () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });
+    await expect(load()).rejects.toThrow('HTML');
+    response = () => jsonResponse({ domain: 'food' });
+    await expect(load()).rejects.toThrow('Invalid destination data');
+    response = () => jsonResponse({ domain: 'grocery', pois: [] });
+    await expect(load()).rejects.toThrow('Invalid destination data');
+    response = () => jsonResponse({ domain: 'food', pois: [] });
+    const loaded = await load();
+    expect(loaded.loadedDomains?.has('food')).toBe(true);
+    expect(loaded.pois).toEqual([]);
   });
 });
 

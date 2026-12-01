@@ -38,10 +38,12 @@ export function parseArrivalMetrics(raw: unknown): ArrivalMetricsState | null {
   return Object.keys(bySite).length ? { status: 'ready', bySite } : null;
 }
 
-const unavailable = (): ArrivalMetricsState => ({ status: 'unavailable', bySite: {} });
+const unavailable = (reason: 'not_published' | 'failed' = 'failed'): ArrivalMetricsState =>
+  ({ status: 'unavailable', reason, bySite: {} });
 export async function fetchArrivalMetrics(base = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL)): Promise<ArrivalMetricsState> {
   try {
     const response = await fetch(`${base}/metrics_arrivals.json`);
+    if (response.status === 404) return unavailable('not_published');
     if (!response.ok) return unavailable();
     assertJsonResponse(response, 'Arrival metrics');
     return parseArrivalMetrics(await response.json()) ?? unavailable();

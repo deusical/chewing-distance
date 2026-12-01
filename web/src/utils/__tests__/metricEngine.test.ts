@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { NormalizedGroupMetrics, SiteSummary } from '../../types/data';
 import { evaluateMetric, measurementId, measurementQuery, parseMeasurement, type MetricQuery } from '../metricEngine';
 import { parseLensCodes } from '../taxonomy';
-import { parseArrivalMetrics } from '../../services/arrivalMetricsLoader';
+import { fetchArrivalMetrics, parseArrivalMetrics } from '../../services/arrivalMetricsLoader';
+import { needsArrivalMetrics, getExactLensCountForSite } from '../metrics';
+import { vi } from 'vitest';
 import { buildUrlSearch, parseUrlState } from '../urlState';
 
 const foodCode = [...parseLensCodes('food')][0];
@@ -54,6 +56,27 @@ describe('generalized measurement engine', () => {
   });
   it('rejects malformed entire site rows', () => {
     expect(parseArrivalMetrics({...raw, sites:{test:{...raw.sites.test, types:{[foodCode]: [[[1,2],[1,3]],[]]}}}})).toBeNull();
+  });
+  it('requests optional arrival data only where it can improve an active measurement', () => {
+    expect(needsArrivalMetrics(site, q)).toBe(false);
+    expect(needsArrivalMetrics(site, {...q, measure:'nearest'})).toBe(true);
+    expect(needsArrivalMetrics(site, {...q, lens:'food.meals.ramen_noodles', minutes:7})).toBe(true);
+    expect(needsArrivalMetrics(site, {...q, minutes:0.5})).toBe(true);
+    expect(needsArrivalMetrics(site, {...q, lens:'transit'})).toBe(false);
+    expect(needsArrivalMetrics({...site,valid_until_min:5}, {...q,minutes:10})).toBe(false);
+    expect(needsArrivalMetrics(site, {...q,measure:'ratio',minutes:0})).toBe(false);
+    expect(getExactLensCountForSite({...site, border_10m_broad:0, poi_hashes:{grocery:'r'}}, 'food')).toBeNull();
+  });
+  it('distinguishes an unpublished arrival index from a failed request', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response('', {status:404}))
+      .mockResolvedValueOnce(new Response('', {status:503}))
+      .mockResolvedValueOnce(new Response(JSON.stringify(raw), {headers:{'Content-Type':'application/json'}}));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      expect(await fetchArrivalMetrics('/test')).toMatchObject({status:'unavailable',reason:'not_published'});
+      expect(await fetchArrivalMetrics('/test')).toMatchObject({status:'unavailable',reason:'failed'});
+      expect(await fetchArrivalMetrics('/test')).toMatchObject({status:'ready'});
+    } finally { vi.unstubAllGlobals(); }
   });
   it('keeps legacy measurement IDs and round-trips analytical URL state', () => {
     expect(measurementId({...q,minutes:10})).toBe('border_10m');

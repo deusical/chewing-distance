@@ -202,3 +202,35 @@ test('primary query changes map, scatter and ascending sort together', async ({ 
   await page.getByRole('tab', { name: 'Map' }).click();
   await expect(page.getByLabel('Map metric').locator('option:checked')).toContainText('Time to 5');
 });
+
+test('supplementary measurement failure is contextual and retryable', async ({ page }) => {
+  let requests = 0;
+  let status = 503;
+  await page.route('**/metrics_arrivals.json', async route => {
+    requests++;
+    if (status) await route.fulfill({status, contentType:'application/json', body:'{}'});
+    else await route.continue();
+  });
+  await openRankings(page);
+  await expect(page.getByText('Detailed arrival data', {exact:false})).toHaveCount(0);
+  expect(requests).toBe(0);
+
+  const measure = page.getByRole('group', {name:'Primary measurement'}).getByRole('combobox', {name:'Measure',exact:true});
+  await measure.selectOption('nearest');
+  await expect(page.getByText('Detailed arrival data could not be loaded.', {exact:false})).toBeVisible();
+  expect(requests).toBe(1);
+  await expect(rows(page).filter({hasText:'Fixture Positive'}).locator('td.col-primary-metric')).toHaveText('1 min');
+  status = 0;
+  await page.getByRole('button', {name:'Retry arrival data'}).click();
+  await expect(rows(page).filter({hasText:'Fixture Positive'}).locator('td.col-primary-metric')).toHaveText('0.5 min');
+  await expect(page.getByText('Detailed arrival data', {exact:false})).toHaveCount(0);
+  expect(requests).toBe(2);
+
+  status = 404;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.getByText('Detailed arrival data is not published for this release.', {exact:false})).toBeVisible();
+  await expect(page.getByRole('button', {name:'Retry arrival data'})).toHaveCount(0);
+  await measure.selectOption('count');
+  await expect(page.getByText('Detailed arrival data', {exact:false})).toHaveCount(0);
+  expect(requests).toBe(3);
+});
