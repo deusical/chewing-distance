@@ -1,9 +1,9 @@
 import { Button, SegmentedControl } from './ui/Controls';
+import { AnchoredPopover } from './ui/Overlays';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -233,35 +233,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const [hoverMin, setHoverMin] = useState<number | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerLeft, setPickerLeft] = useState<number>(0);
   const [hostWidth, setHostWidth] = useState<number>(960);
 
   const plotWrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const pickerWrapRef = useRef<HTMLDivElement>(null);
   const pickerInputRef = useRef<HTMLInputElement>(null);
+  const presetRef = useRef<HTMLSelectElement>(null);
+  const focusPresetAfterAdd = useRef(false);
   const hasSelectedSites = compareIds.some((id) => sites.some((site) => site.id === id));
 
-  const computePickerLeft = useCallback(() => {
-    const wrap = pickerWrapRef.current;
-    if (!wrap || typeof window === 'undefined') return 0;
-    const rect = wrap.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const popW = Math.min(310, Math.max(200, vw - 24));
-    const minLeft = 12 - rect.left;
-    const maxLeft = vw - 12 - popW - rect.left;
-    return Math.round(Math.max(minLeft, Math.min(0, maxLeft)));
-  }, []);
-
-  // Clamp Add Campus popover within horizontal viewport bounds on compact phones
-  useLayoutEffect(() => {
-    if (!pickerOpen) return;
-    const syncPosition = () => setPickerLeft(computePickerLeft());
-    syncPosition();
-    pickerInputRef.current?.focus({ preventScroll: true });
-    window.addEventListener('resize', syncPosition);
-    return () => window.removeEventListener('resize', syncPosition);
-  }, [pickerOpen, hostWidth, compareIds.length, computePickerLeft]);
+  // The Add trigger disappears at capacity; keep keyboard focus in the workspace.
+  useEffect(() => {
+    if (focusPresetAfterAdd.current && compareIds.length === MAX_COMPARE_SITES) {
+      focusPresetAfterAdd.current = false;
+      presetRef.current?.focus({ preventScroll: true });
+    }
+  }, [compareIds.length]);
 
   // Observe plot container width for responsive multi-device SVG layout
   useEffect(() => {
@@ -281,30 +268,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
     ro.observe(el);
     return () => ro.disconnect();
   }, [hasSelectedSites, compareMode]);
-
-  // Close Add Campus popover on outside pointerdown or Escape key
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onPointerDown = (ev: PointerEvent) => {
-      if (
-        pickerWrapRef.current &&
-        !pickerWrapRef.current.contains(ev.target as Node)
-      ) {
-        setPickerOpen(false);
-      }
-    };
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setPickerOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [pickerOpen]);
 
   const comparedEntries = useMemo(() => {
     const byId = new Map(sites.map((s) => [s.id, s]));
@@ -631,6 +594,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             <label className="compare-preset-control">
               <span>Preset</span>
               <select
+                ref={presetRef}
                 className="select-input"
                 value={activePresetValue}
                 onChange={(event) => {
@@ -689,43 +653,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 </Button>
               ))}
               {compareIds.length < MAX_COMPARE_SITES && (
-                <div ref={pickerWrapRef} style={{ position: 'relative' }}>
-                  <Button
-                    type="button"
-                    className="compare-add-place"
-                    aria-label={`Add place (${compareIds.length}/${MAX_COMPARE_SITES})`}
-                    aria-expanded={pickerOpen}
-                    onClick={() => {
-                      if (!pickerOpen) {
-                        setPickerLeft(computePickerLeft());
-                      }
-                      setPickerOpen((o) => !o);
-                    }}
-                  >
+                <AnchoredPopover open={pickerOpen} onOpenChange={setPickerOpen}
+                  label="Add place to compare" initialFocus={pickerInputRef} className="add-campus-popover"
+                  trigger={<Button type="button" className="compare-add-place"
+                    aria-label={`Add place (${compareIds.length}/${MAX_COMPARE_SITES})`}>
                     <Plus size={13} />
-                    <span>Add<span className="compare-add-place-word"> place</span> ({compareIds.length}/{MAX_COMPARE_SITES})</span>
-                  </Button>
-
-                  {pickerOpen && (
-                    <div
-                      className="add-campus-popover"
-                      style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 6px)',
-                        left: pickerLeft,
-                        zIndex: 120,
-                        width: 'min(310px, calc(100vw - 24px))',
-                        maxWidth: 'calc(100vw - 24px)',
-                        background: 'var(--surface-1)',
-                        border: '1px solid var(--border-strong)',
-                        borderRadius: 10,
-                        boxShadow: 'var(--shadow-lg)',
-                        padding: 8,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                      }}
-                    >
+                    <span>Add<span className="compare-add-place-word"> place</span><span className="compare-add-place-count"> ({compareIds.length}/{MAX_COMPARE_SITES})</span></span>
+                  </Button>}>
                       <input
                         ref={pickerInputRef}
                         type="search"
@@ -735,15 +669,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         value={pickerQuery}
                         onChange={(e) => setPickerQuery(e.target.value)}
                       />
-                      <div
-                        style={{
-                          maxHeight: 240,
-                          overflowY: 'auto',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 2,
-                        }}
-                      >
+                      <div className="compare-add-results">
                         {availableToAdd.map(({ site: s, ctx, lensCount }) => {
                           const contextLine =
                             ctx.tags.length > 0
@@ -756,27 +682,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
                               key={s.id}
                               type="button"
                               onClick={() => {
-                                onSetCompareIds(
-                                  [...compareIds, s.id],
-                                );
+                                focusPresetAfterAdd.current = compareIds.length === MAX_COMPARE_SITES - 1;
+                                onSetCompareIds([...compareIds, s.id]);
                                 setPickerOpen(false);
                                 setPickerQuery('');
                               }}
-                              style={{
-                                appearance: 'none',
-                                border: 0,
-                                background: 'transparent',
-                                textAlign: 'left',
-                                padding: '7px 8px',
-                                borderRadius: 6,
-                                cursor: 'pointer',
-                                color: 'var(--text)',
-                                fontSize: 12,
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 8,
-                              }}
+                              className="compare-add-option"
                             >
                               <span style={{ minWidth: 0, flex: 1 }}>
                                 <span style={{ display: 'block' }}>
@@ -809,10 +720,9 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             </button>
                           );
                         })}
+                        {availableToAdd.length === 0 && <p className="hint-text" role="status">No matching places.</p>}
                       </div>
-                    </div>
-                  )}
-                </div>
+                </AnchoredPopover>
               )}
             </div>
 

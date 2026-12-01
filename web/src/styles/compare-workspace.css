@@ -57,6 +57,25 @@
   background: var(--surface-1);
 }
 
+/* Portaled add-place picker: constrain the scrolling results, not the search. */
+.add-campus-popover {
+  width: 310px;
+  max-height: min(300px, var(--available-height, calc(100dvh - 16px)));
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+.add-campus-popover .search-box { flex: 0 0 auto; width: 100%; min-height: 36px; }
+.compare-add-results { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.compare-add-option {
+  flex: 0 0 auto; min-height: 38px; appearance: none; border: 0; background: transparent;
+  text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  color: var(--text); font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.compare-add-option:hover, .compare-add-option:focus-visible { background: var(--surface-2); }
+
 .compare-page .compare-curve-panel,
 .compare-page .compare-milestones-panel {
   padding: 12px 14px;
@@ -536,7 +555,8 @@
   .compare-page .compare-selection-chip { max-width: 100%; gap: 4px; padding-left: 7px; }
   .compare-page .compare-selection-chip > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
   .compare-page .compare-remove-site { flex-shrink: 0; }
-  .compare-page .compare-add-place-word { display: none; }
+  .compare-page .compare-add-place-word,
+  .compare-page .compare-add-place-count { display: none; }
 
   .compare-page .compare-control-row,
   .compare-page .compare-selection,

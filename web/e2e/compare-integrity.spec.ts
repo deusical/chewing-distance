@@ -130,3 +130,39 @@ test.describe('touch comparison', () => {
     await expect(pane(page, 'Fixture Zero').getByRole('combobox', { name: /Reachable destinations/ })).toBeDisabled();
   });
 });
+
+
+test('Add place picker fits short viewports and restores keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/?view=compare&compare=fixture_north,fixture_south');
+  const add = page.getByRole('button', { name: 'Add place (2/4)' });
+  const popup = page.getByRole('dialog', { name: 'Add place to compare' });
+  const search = page.getByRole('searchbox', { name: 'Search places to compare' });
+  await expect(add).toBeVisible();
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await add.focus();
+    await add.press('Enter');
+    await expect(search).toBeFocused();
+    await expect(popup).toBeVisible();
+    await expect.poll(async () => {
+      const r = await popup.boundingBox();
+      return !!r && r.x >= 0 && r.y >= 0 && r.x + r.width <= viewport.width && r.y + r.height <= viewport.height;
+    }).toBe(true);
+    await search.fill('Fixture Positive');
+    await expect(popup.getByRole('button').filter({ hasText: 'Fixture Positive' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(add).toBeFocused();
+  }
+  await add.click();
+  await search.fill('Fixture Positive');
+  await popup.getByRole('button').filter({ hasText: 'Fixture Positive' }).click();
+  const addThird = page.getByRole('button', { name: 'Add place (3/4)' });
+  await expect(addThird).toBeVisible();
+  await addThird.click();
+  await search.fill('Fixture Zero');
+  await popup.getByRole('button').filter({ hasText: 'Fixture Zero' }).click();
+  await expect(page.getByRole('combobox', { name: 'Replace comparison selection with a preset' })).toBeFocused();
+  await expect(addThird).toHaveCount(0);
+});
