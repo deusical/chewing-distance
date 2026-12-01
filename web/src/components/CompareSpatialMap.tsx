@@ -551,7 +551,7 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
             <Button className="compare-pan-toggle" aria-pressed={panEnabled}
               data-active={panEnabled}
               onClick={() => setPanEnabled(enabled => !enabled)}
-              aria-label={`${summary.name}: ${panEnabled ? 'stop panning and scroll page' : 'enable map panning'}`}>
+              aria-label={`${summary.name}: ${panEnabled ? 'Scroll page' : 'Pan map'}`}>
               <Hand size={14} /> {panEnabled ? 'Scroll page' : 'Pan map'}
             </Button>
           )}

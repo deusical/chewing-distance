@@ -118,14 +118,14 @@ test.describe('touch comparison', () => {
     const first = pane(page, 'Fixture Positive');
     const picker = first.getByRole('combobox', { name: 'Reachable destinations from Fixture Positive' });
     await expect(picker).toBeEnabled();
-    await expect(first.getByRole('button', { name: /enable map panning/ })).toBeVisible();
+    await expect(first.getByRole('button', { name: /Pan map/ })).toBeVisible();
     await expect(first.locator('.compare-spatial-map-host')).not.toHaveClass(/leaflet-grab/);
     await picker.focus();
     await picker.press('ArrowDown');
     await expect(first.locator('.compare-spatial-route-summary')).toContainText('Fixture Restaurant');
-    await first.getByRole('button', { name: /enable map panning/ }).click();
+    await first.getByRole('button', { name: /Pan map/ }).click();
     await expect(first.locator('.compare-spatial-map-host')).toHaveClass(/leaflet-grab/);
-    await first.getByRole('button', { name: /stop panning and scroll page/ }).click();
+    await first.getByRole('button', { name: /Scroll page/ }).click();
     await expect(first.locator('.compare-spatial-map-host')).not.toHaveClass(/leaflet-grab/);
     await expect(pane(page, 'Fixture Zero').getByRole('combobox', { name: /Reachable destinations/ })).toBeDisabled();
   });
