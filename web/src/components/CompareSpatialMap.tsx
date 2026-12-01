@@ -17,7 +17,7 @@ import {
 } from '../engine/router';
 import { fetchSiteBundle } from '../services/siteLoader';
 import { getLensDescriptor } from '../utils/taxonomy';
-import { assertCompareDomainCoverage, coversCompareMinute, hasPublishedCompareDomains } from '../utils/compareMeasurements';
+import { coversCompareMinute, hasPublishedCompareDomains } from '../utils/compareMeasurements';
 import { buildReachabilityNetworkSegments } from '../utils/mapReachability';
 import { makeBasemapGroup, readCssToken } from '../utils/mapVisuals';
 import type {
@@ -114,7 +114,6 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
     }
     fetchSiteBundle(summary.id, lens, { summary })
       .then((loaded) => {
-        assertCompareDomainCoverage(summary, loaded, lens);
         if (!cancelled) {
           setResult({ key: requestKey, site: loaded, error: null });
         }

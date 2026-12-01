@@ -34,6 +34,14 @@ test('route selection follows the current Explorer results and resets directory 
   await page.getByLabel('Filter destinations').fill('');
   await expect(rows.first()).toBeVisible();
   await expect(selected).toHaveCount(0);
+  // The already cached legacy food bundle cannot answer an unpublished domain.
+  await page.getByRole('button', { name: 'Grocery', exact: true }).click();
+  await expect(page.locator('.poi-directory [role=alert]')).toContainText('unavailable');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('—');
+  await expect(rows).toHaveCount(0);
+  await page.getByRole('button', { name: 'Food & Drink', exact: true }).click();
+  await expect(rows.first()).toBeVisible();
+  await expect(selected).toHaveCount(0);
 });
 
 test('missing destination coverage is unavailable, not a zero count or stale result', async ({ page }) => {

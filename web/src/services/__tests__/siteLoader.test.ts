@@ -246,6 +246,36 @@ describe('resolveSiteGraphUrl & resolveSiteDomainPoisUrl (v3.0 split bundles)', 
   });
 });
 
+describe('fetchSiteBundle legacy monolithic coverage', () => {
+  it('validates each lens on shared and cached loads, preserving explicitly covered zero', async () => {
+    const summary = { ...MOCK_V3_SUMMARY, graph_hash: undefined, poi_hashes: undefined };
+    const fetchMock = vi.fn(async () => jsonResponse({ ...MOCK_RAW_GRAPH, pois: [] }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const food = fetchSiteBundle('mock_v3', 'food', { summary });
+    const grocery = fetchSiteBundle('mock_v3', 'grocery', { summary });
+    await expect(grocery).rejects.toThrow('Destination data unavailable');
+    const loaded = await food;
+    expect(loaded.pois).toEqual([]);
+    expect(loaded.loadedDomains?.has('food')).toBe(true);
+    await expect(fetchSiteBundle('mock_v3', 'food,grocery', { summary })).rejects.toThrow('grocery');
+    await expect(fetchSiteBundle('mock_v3', 'grocery', { summary })).rejects.toThrow('grocery');
+    const zeroSummary = { ...summary, domain_curves_border: { grocery: new Array(26).fill(0) } };
+    const zero = await fetchSiteBundle('mock_v3', 'food,grocery', { summary: zeroSummary });
+    expect(zero.loadedDomains?.has('grocery')).toBe(true);
+    expect(zero.pois).toEqual([]);
+    const inconsistentSummary = { ...summary, domain_curves_border: { grocery: new Array(26).fill(1) } };
+    await expect(fetchSiteBundle('mock_v3', 'grocery', { summary: inconsistentSummary })).rejects.toThrow('grocery');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a missing POI list rather than inventing a covered food zero', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(MOCK_RAW_GRAPH)) as unknown as typeof fetch;
+    const summary = { ...MOCK_V3_SUMMARY, graph_hash: undefined, poi_hashes: undefined };
+    await expect(fetchSiteBundle('mock_v3', 'food', { summary })).rejects.toThrow('Invalid destination data');
+    expect(getCachedSite('mock_v3')).toBeUndefined();
+  });
+});
+
 describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
   it('lazily fetches only required domain shards and preserves CSR graph TypedArrays across lens switches', async () => {
     const foodPayload: RawDomainPoisPayload = {

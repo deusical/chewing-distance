@@ -1,3 +1,6 @@
+import { getRequiredDomainsForLens } from './taxonomy';
+import type { SiteSummary } from '../types/data';
+
 /** A published coverage cap is inclusive. Missing caps mean no declared limit. */
 export function coversCompareMinute(validUntil: number | null | undefined, minute: number): boolean {
   return Number.isFinite(minute) && minute >= 0 &&
@@ -23,22 +26,7 @@ export function bestCompareValue(values: readonly (number | undefined)[]): numbe
     ? Math.max(...values as number[])
     : undefined;
 }
-import { getRequiredDomainsForLens } from './taxonomy';
-import type { IndexedSite, SiteSummary } from '../types/data';
-
 export function hasPublishedCompareDomains(summary: SiteSummary, lens: string): boolean {
   return !summary.graph_hash || !summary.poi_hashes ||
     getRequiredDomainsForLens(lens).every((domain) => !!summary.poi_hashes?.[domain]);
-}
-
-/** Legacy monolithic releases guarantee food; do not infer coverage of other
- * domains from an empty POI set without independent published evidence. */
-export function assertCompareDomainCoverage(summary: SiteSummary, site: IndexedSite, lens: string): void {
-  if (!hasPublishedCompareDomains(summary, lens)) throw new Error('Destination coverage unavailable');
-  if (!site.isSplitBundle && getRequiredDomainsForLens(lens).some((domain) =>
-    domain !== 'food' && !site.loadedDomains?.has(domain) &&
-    summary.domain_curves_border?.[domain] === undefined &&
-    summary.domain_curves_point?.[domain] === undefined)) {
-    throw new Error('Destination coverage unavailable in this legacy bundle');
-  }
 }

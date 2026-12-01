@@ -38,7 +38,7 @@ import {
 } from '../utils/taxonomy';
 import { LensPicker } from './LensPicker';
 import { CompareSpatialMap } from './CompareSpatialMap';
-import { assertCompareDomainCoverage, bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve } from '../utils/compareMeasurements';
+import { bestCompareValue, coveredCompareCurve, coversCompareMinute, hasPublishedCompareDomains, isCompareCurve } from '../utils/compareMeasurements';
 import { MAX_COMPARE_SITES } from '../utils/urlState';
 import type {
   CollectionsManifest,
@@ -367,7 +367,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
           const loaded = await fetchSiteBundle(site.id, normLens, {
             summary: site,
           });
-          assertCompareDomainCoverage(site, loaded, normLens);
           const resolved = resolveOrigin(
             loaded,
             originMode === 'border' ? 'border:__first__' : 'point:__first__',
