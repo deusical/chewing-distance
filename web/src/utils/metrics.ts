@@ -1,8 +1,10 @@
 import { evaluateMetric, measurementQuery, queryLabel, formatQueryValue, metricUnit, type MetricQuery, type MetricResult, type PrimaryMeasurement, type DynamicMeasurement } from './metricEngine';
+import { getDomainCoverage, hasPublishedDomains } from './domainCoverage';
 export type { PrimaryMeasurement } from './metricEngine';
 import {
   ALL_LENS_TOKEN,
   getDomainById,
+  getRequiredDomainsForLens,
   getTypeByPath,
   lensTokens,
   normalizeLens,
@@ -366,6 +368,7 @@ export function getExactLensCountForSite(
 ): number | null {
   const valid = (n: number | null | undefined): number | null =>
     typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+  if (!hasPublishedDomains(site, rawLens)) return null;
   const minutes = horizon === 'border_15m' ? 15 : horizon === 'lunch_bell' ? 12.5 : 10;
   if (site.valid_until_min != null && site.valid_until_min < minutes) return null;
   const sumKnown = (values: (number | null)[]): number | null =>
@@ -403,6 +406,7 @@ export function getExactLensCountForSite(
     return group ? sumKnown(group.types.map((t) => typeCount(t.code))) : null;
   };
   const domainCount = (domain: TaxonomyDomainId): number | null => {
+    if (getDomainCoverage(site, domain) === 'zero') return 0;
     const definition = getDomainById(domain);
     if (horizon === 'lunch_bell' && definition) {
       const groupSum = sumKnown(definition.groups.map((g) => groupCount(g.path)));
@@ -438,6 +442,7 @@ export function getExactLensCountForSite(
   }
   return sumKnown(tokens.map((token) => {
     if (token === ALL_LENS_TOKEN) return sumKnown(TAXONOMY_DOMAINS.map((d) => domainCount(d.domain)));
+    if (getRequiredDomainsForLens(token).every(d => getDomainCoverage(site, d) === 'zero')) return 0;
     const domain = getDomainById(token);
     if (domain) return domainCount(domain.domain);
     const type = getTypeByPath(token);
@@ -448,6 +453,27 @@ export function getExactLensCountForSite(
 /** Common evaluator for all analytical consumers, preserving exact legacy cells. */
 export function evaluateAccessibilityMetric(site: SiteSummary, query: MetricQuery, groups?: NormalizedGroupMetrics | null): MetricResult {
   return evaluateMetric(site, query, groups, getExactLensCountForSite);
+}
+
+/** Only request the optional arrival index for a covered measurement it can improve.
+ * Whole-minute domain curves and published legacy cells already answer exact counts.
+ * Time-to-place queries benefit from the finer half-minute resolution.
+ */
+export function needsArrivalMetrics(site: SiteSummary, query: MetricQuery, groups?: NormalizedGroupMetrics | null): boolean {
+  const coverage = getRequiredDomainsForLens(query.lens).map(d => getDomainCoverage(site, d));
+  if (coverage.some(c => c === 'unavailable' || c === 'legacy') || !coverage.includes('shard')) return false;
+  if (query.measure === 'nearest' || query.measure === 'time_to_count') return true;
+  if (query.minutes > (site.valid_until_min ?? 25)) return false;
+  const legacy = groups?.arrivalMetrics ? { ...groups, arrivalMetrics: undefined } : groups;
+  const endpoints: MetricQuery[] = [{ ...query, measure: 'count', origin: query.measure === 'ratio' ? 'boundary' : query.origin }];
+  if (query.measure === 'ratio') endpoints.push({ ...query, measure: 'count', origin: 'point' });
+  if (query.measure === 'gain') endpoints.push({ ...query, measure: 'count', minutes: query.fromMinutes ?? 0 });
+  return endpoints.some(q => {
+    // Wait for an already-requested type index at its supported horizons.
+    const legacyCell = q.minutes === 10 || (q.origin === 'boundary' && (q.minutes === 15 || q.minutes === 12.5));
+    if (legacyCell && lensNeedsTypeMetrics(q.lens) && getLensDataStatus(q.lens, legacy) === 'loading') return false;
+    return evaluateAccessibilityMetric(site, q, legacy).status === 'unavailable';
+  });
 }
 
 export function getPrimaryMeasurementResult(site: SiteSummary, lens: string, measurement: PrimaryMeasurement, groups?: NormalizedGroupMetrics | null): MetricResult {

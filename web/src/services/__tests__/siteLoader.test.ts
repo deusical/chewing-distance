@@ -246,6 +246,36 @@ describe('resolveSiteGraphUrl & resolveSiteDomainPoisUrl (v3.0 split bundles)', 
   });
 });
 
+describe('fetchSiteBundle legacy monolithic coverage', () => {
+  it('validates each lens on shared and cached loads, preserving explicitly covered zero', async () => {
+    const summary = { ...MOCK_V3_SUMMARY, graph_hash: undefined, poi_hashes: undefined };
+    const fetchMock = vi.fn(async () => jsonResponse({ ...MOCK_RAW_GRAPH, pois: [] }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const food = fetchSiteBundle('mock_v3', 'food', { summary });
+    const grocery = fetchSiteBundle('mock_v3', 'grocery', { summary });
+    await expect(grocery).rejects.toThrow('Destination data unavailable');
+    const loaded = await food;
+    expect(loaded.pois).toEqual([]);
+    expect(loaded.loadedDomains?.has('food')).toBe(true);
+    await expect(fetchSiteBundle('mock_v3', 'food,grocery', { summary })).rejects.toThrow('grocery');
+    await expect(fetchSiteBundle('mock_v3', 'grocery', { summary })).rejects.toThrow('grocery');
+    const zeroSummary = { ...summary, domain_curves_border: { grocery: new Array(26).fill(0) } };
+    const zero = await fetchSiteBundle('mock_v3', 'food,grocery', { summary: zeroSummary });
+    expect(zero.loadedDomains?.has('grocery')).toBe(true);
+    expect(zero.pois).toEqual([]);
+    const inconsistentSummary = { ...summary, domain_curves_border: { grocery: new Array(26).fill(1) } };
+    await expect(fetchSiteBundle('mock_v3', 'grocery', { summary: inconsistentSummary })).rejects.toThrow('grocery');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a missing POI list rather than inventing a covered food zero', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(MOCK_RAW_GRAPH)) as unknown as typeof fetch;
+    const summary = { ...MOCK_V3_SUMMARY, graph_hash: undefined, poi_hashes: undefined };
+    await expect(fetchSiteBundle('mock_v3', 'food', { summary })).rejects.toThrow('Invalid destination data');
+    expect(getCachedSite('mock_v3')).toBeUndefined();
+  });
+});
+
 describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
   it('lazily fetches only required domain shards and preserves CSR graph TypedArrays across lens switches', async () => {
     const foodPayload: RawDomainPoisPayload = {
@@ -370,14 +400,56 @@ describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
     expect(res3.adjHead).toBe(res1.adjHead);
     expect(res3.pois).toBe(res2.pois);
 
-    // 4. Domain omitted from `poi_hashes` (`transit.rail`) short-circuits with 0 network calls
-    const res4 = await fetchSiteBundle('mock_v3', 'transit.rail', {
+    // 4. Unpublished domain is unavailable, not a covered zero.
+    await expect(fetchSiteBundle('mock_v3', 'transit.rail', {
       summary: MOCK_V3_SUMMARY,
       baseUrl: 'https://data.chewing.dxli.dev',
-    });
+    })).rejects.toThrow('Destination data unavailable');
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(res4.loadedDomains?.has('transit')).toBe(true);
-    expect(res4.adjHead).toBe(res1.adjHead);
+    expect(getCachedSite('mock_v3')?.loadedDomains?.has('transit')).toBe(false);
+
+    // Published v3 indexes omit nonfood shards when their POI pool is empty.
+    const zeroSummary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { transit: [0, 0] } };
+    const zero = await fetchSiteBundle('mock_v3', 'transit.rail', { summary: zeroSummary });
+    expect(zero.loadedDomains?.has('transit')).toBe(true);
+    expect(zero.pois).toEqual(res3.pois);
+    const mixed = await fetchSiteBundle('mock_v3', 'food,transit,grocery', { summary: zeroSummary });
+    expect(mixed.pois).toEqual(res3.pois);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('loads a fresh omitted-zero domain without requesting a nonexistent shard', async () => {
+    const summary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { transit: [0, 0] } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/graph.') ? jsonResponse(MOCK_RAW_GRAPH) : new Response('Not found', { status: 404 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const loaded = await fetchSiteBundle('mock_v3', 'transit', { summary });
+    expect(loaded.pois).toEqual([]);
+    expect(loaded.loadedDomains?.has('transit')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(fetchSiteBundle('mock_v3', 'health', { summary })).rejects.toThrow('Destination data unavailable');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache failed shards as empty; a retry can load a genuine empty shard', async () => {
+    let response = () => new Response('Not found', { status: 404 });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/graph.') ? jsonResponse(MOCK_RAW_GRAPH) : response()) as unknown as typeof fetch;
+    // An advertised shard must still load successfully even at a zero-count horizon.
+    const summary: SiteSummary = { ...MOCK_V3_SUMMARY, domain_10m: { food: [0, 0] } };
+    const load = () => fetchSiteBundle('mock_v3', 'food', { summary });
+    await expect(load()).rejects.toThrow('404');
+    expect(getCachedSite('mock_v3')?.loadedDomains?.has('food')).toBe(false);
+    response = () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });
+    await expect(load()).rejects.toThrow('HTML');
+    response = () => jsonResponse({ domain: 'food' });
+    await expect(load()).rejects.toThrow('Invalid destination data');
+    response = () => jsonResponse({ domain: 'grocery', pois: [] });
+    await expect(load()).rejects.toThrow('Invalid destination data');
+    response = () => jsonResponse({ domain: 'food', pois: [] });
+    const loaded = await load();
+    expect(loaded.loadedDomains?.has('food')).toBe(true);
+    expect(loaded.pois).toEqual([]);
   });
 });
 

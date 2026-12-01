@@ -7,8 +7,9 @@ maintainer authorization.
 ## Merge gate
 
 Use a focused PR; verify branch protection requires the Release checks job (Python, secret scan, frontend
-typecheck/unit tests/build/Storybook and browser checks). Inspect Cloudflare
-previews for app changes. Resolve findings; squash-merge and delete the branch.
+typecheck/unit tests/build/Storybook and browser checks). For app changes, inspect
+the local application against the published live data before merging; use the
+same-origin live-data development proxy. Resolve findings; squash-merge and delete the branch.
 Seek independent review for substantive changes without imposing a second
 human approval on a solo-maintained repository.
 
@@ -16,12 +17,15 @@ human approval on a solo-maintained repository.
 
 Keep Cloudflare Workers Builds as the sole build/promotion mechanism. Set the
 production deploy command to `npx wrangler versions upload`, not
-`wrangler deploy`; keep automatic PR previews. Verify the setting before merging.
-Main builds are release candidates, not live deployments.
+`wrangler deploy`; verify the setting before merging. The main-branch trigger
+creates release candidates, not live deployments. Automatic PR previews are not
+required; do not widen public-data CORS or add build triggers for this gate.
 
 1. Check successful CI and Cloudflare build for the approved main commit. Match
    the build commit to the candidate Worker version ID; record the current
-   active version ID for rollback and inspect the preview.
+   active version ID for rollback. Confirm the candidate was uploaded, not
+   deployed, and that its commit matches the locally verified code. The preview
+   may not have access to live data under the existing CORS policy.
 2. With explicit authorization, promote the exact candidate at 100% in the
    Workers dashboard (Deployments), not a fresh build.
 3. Confirm the active version and smoke-test Explorer, Rankings and Compare,

@@ -16,6 +16,12 @@ The live index contained 623 sites on November 30, 2026. It is a rolling release
 
 Start with a fresh index and use the hashes from that exact index. Keep the index and referenced URLs together to reproduce results. Do not assume an unhashed site URL exists. The optional `metrics_arrivals.json` sidecar (see [METRIC_ENGINE.md](METRIC_ENGINE.md)) is only usable where its hashes match the release.
 
+In split releases, the publisher omits empty non-food POI shards and records
+`domain_10m[domain] = [0, 0]`. An omitted hash with that explicit zero pair
+represents a published empty destination pool; an omitted hash without the pair
+is unavailable. An advertised shard must load successfully even if its 10-minute
+counts are zero. These rules do not extend the site's walking coverage limit.
+
 ## Download example
 
 ```python

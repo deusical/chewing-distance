@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import {
 } from '../engine/router';
 import { fetchSiteBundle } from '../services/siteLoader';
 import { getLensDescriptor } from '../utils/taxonomy';
+import { coversCompareMinute, hasPublishedCompareDomains } from '../utils/compareMeasurements';
 import { buildReachabilityNetworkSegments } from '../utils/mapReachability';
 import { makeBasemapGroup, readCssToken } from '../utils/mapVisuals';
 import type {
@@ -74,9 +76,15 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
   slotColor,
   onOpenOnMap,
 }) => {
-  const [site, setSite] = useState<IndexedSite | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const requestKey = JSON.stringify([summary.id, summary.graph_hash, summary.hash, summary.poi_hashes, lens, retry]);
+  const [result, setResult] = useState<{ key: string; site: IndexedSite | null; error: string | null } | null>(null);
+  const currentResult = result?.key === requestKey ? result : null;
+  const site = currentResult?.site ?? null;
+  const loading = currentResult === null;
+  const loadError = currentResult?.error ?? null;
+  const covered = coversCompareMinute(summary.valid_until_min, walkMins);
+  const published = hasPublishedCompareDomains(summary, lens);
   const [selectedPoiId, setSelectedPoiId] = useState<string | null>(null);
   const mapHostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -89,35 +97,37 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
 
   const lensDesc = useMemo(() => getLensDescriptor(lens), [lens]);
 
-  useEffect(() => {
-    let cancelled = false;
+  useLayoutEffect(() => {
     const layers = layersRef.current;
     if (layers) {
       Object.values(layers).forEach((layer) => layer.clearLayers());
     }
-    setLoading(true);
-    setLoadError(null);
     setSelectedPoiId(null);
     selectedPoiIdRef.current = null;
+  }, [requestKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!published) {
+      setResult({ key: requestKey, site: null, error: 'Destination coverage unavailable in this release' });
+      return;
+    }
     fetchSiteBundle(summary.id, lens, { summary })
       .then((loaded) => {
         if (!cancelled) {
-          setSite(loaded);
-          setLoading(false);
+          setResult({ key: requestKey, site: loaded, error: null });
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Failed to load walking data');
-          setLoading(false);
+          setResult({ key: requestKey, site: null, error: err instanceof Error ? err.message : 'Failed to load walking data' });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [summary, lens]);
+  }, [summary, lens, requestKey, published]);
 
   const routeBase = useMemo<SpatialRouteBase | null>(() => {
     if (!site) return null;
@@ -472,8 +482,9 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
           <p>{summary.city}, {summary.state}</p>
         </div>
         <div className="compare-spatial-count">
-          <strong>{routing && !loading && !loadError ? routing.reachableCount.toLocaleString() : '—'}</strong>
+          <strong>{routing && covered ? routing.reachableCount.toLocaleString() : '—'}</strong>
           <span>{lensDesc.shortLabel} · {walkMins} min</span>
+          {!covered && <span>Outside coverage</span>}
         </div>
       </header>
 
@@ -481,9 +492,14 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
         <span>{originMode === 'border' ? 'Boundary' : 'Main point'}</span>
         <strong>{originLabel}</strong>
       </div>
+      {!covered && (
+        <p className="card-subtitle" role="status" style={{ margin: 0, padding: '6px 10px' }}>
+          Coverage ends at {summary.valid_until_min} min. Map shows available data only; complete count unavailable.
+        </p>
+      )}
 
       <div className="compare-spatial-map-stage">
-        <div ref={mapHostRef} className="compare-spatial-map-host" />
+        <div ref={mapHostRef} className="compare-spatial-map-host" role="region" aria-label={`${summary.name} walking reach map`} />
         {loading && (
           <div className="compare-spatial-map-status" role="status">
             <Loader2 size={15} className="spin" />
@@ -492,7 +508,8 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
         )}
         {loadError && (
           <div className="compare-spatial-map-status compare-spatial-map-error" role="alert">
-            {loadError}
+            <span>Data unavailable: {loadError}</span>
+            {published && <button type="button" className="btn-sm" onClick={() => setRetry((n) => n + 1)}>Retry</button>}
           </div>
         )}
         <button
@@ -509,9 +526,10 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
       <footer className="compare-spatial-pane-footer">
         <span
           className="compare-spatial-route-summary"
-          title={routeLabel(selectedPoi)}
+          title={loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable.' : routeLabel(selectedPoi)}
         >
-          {routeLabel(selectedPoi)}
+          {loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable.' :
+            !covered && selectedPoi ? `Available data: ${routeLabel(selectedPoi)}` : routeLabel(selectedPoi)}
         </span>
         <button
           type="button"

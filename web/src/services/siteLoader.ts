@@ -1,9 +1,11 @@
 import { indexSiteGraph } from '../engine/router';
 import { EMPTY_COLLECTIONS } from '../utils/collections';
+import { getDomainCoverage } from '../utils/domainCoverage';
 import {
   enrichPoiTaxonomy,
   getDomainById,
   getRequiredDomainsForLens,
+  TAXONOMY_DOMAINS,
 } from '../utils/taxonomy';
 import { LEGACY_SITE_ALIASES } from '../utils/urlState';
 import type {
@@ -542,15 +544,6 @@ async function fetchDomainShardPois(
   summary: SiteSummary,
   baseUrl: string,
 ): Promise<PoiRecord[]> {
-  // If `poi_hashes` map is explicitly provided and omits this domain, there are 0 POIs for this domain
-  if (
-    summary.poi_hashes &&
-    Object.keys(summary.poi_hashes).length > 0 &&
-    !summary.poi_hashes[domain]
-  ) {
-    return [];
-  }
-
   const key = `${normalizedId}:${domain}`;
   const inflight = inflightDomainShards.get(key);
   if (inflight) return inflight;
@@ -560,15 +553,18 @@ async function fetchDomainShardPois(
 
   const req = fetch(url)
     .then(async (res) => {
-      if (res.status === 404 || !isJsonResponse(res)) {
-        return [];
-      }
+      const label = `${domain} destinations for "${normalizedId}"`;
+      if (!res.ok) throw new Error(`Failed to load ${label} (${res.status})`);
+      assertJsonResponse(res, label);
       const payload = (await res.json()) as RawDomainPoisPayload;
       const rawPois = Array.isArray(payload)
         ? payload
         : Array.isArray(payload?.pois)
           ? payload.pois
-          : [];
+          : null;
+      if (!rawPois || (!Array.isArray(payload) && payload.domain != null && payload.domain !== domain)) {
+        throw new Error(`Invalid destination data for ${label}`);
+      }
       const domDef = getDomainById(domain);
       const fallbackCode = domDef ? domDef.codeRange[0] + 1 : 101;
       return rawPois.map((p) => {
@@ -601,11 +597,14 @@ export async function fetchSiteBundle(
   const normalized = siteId.trim().toLowerCase();
   const baseUrl = options?.baseUrl ?? DATA_BASE;
   const summary = options?.summary ?? findSummaryForSite(normalized);
+  const requiredDomains = getRequiredDomainsForLens(lens);
 
   // Schema v3.0 Split Bundle Path (`graph_hash` present)
   if (summary?.graph_hash) {
+    // The publisher omits empty nonfood shards and records [0, 0].
+    const uncovered = requiredDomains.filter(d => getDomainCoverage(summary, d) === 'unavailable');
+    if (uncovered.length) throw new Error(`Destination data unavailable for "${normalized}": ${uncovered.join(', ')}`);
     const baseSite = await fetchOrGetSplitGraph(normalized, summary, baseUrl);
-    const requiredDomains = getRequiredDomainsForLens(lens);
     const currentLoaded = baseSite.loadedDomains ?? new Set<string>();
     const missing = requiredDomains.filter((d) => !currentLoaded.has(d));
 
@@ -615,7 +614,9 @@ export async function fetchSiteBundle(
 
     const shards = await Promise.all(
       missing.map((dom) =>
-        fetchDomainShardPois(normalized, dom, summary, baseUrl),
+        getDomainCoverage(summary, dom) === 'zero'
+          ? Promise.resolve([])
+          : fetchDomainShardPois(normalized, dom, summary, baseUrl),
       ),
     );
 
@@ -650,11 +651,27 @@ export async function fetchSiteBundle(
   }
 
   // Schema v2.1 Monolithic Bundle Path
+  // Check each caller's lens even when the underlying bundle request is shared.
+  const requireLegacyCoverage = (loaded: IndexedSite): IndexedSite => {
+    const covered = new Set(loaded.loadedDomains ?? ['food']);
+    for (const { domain } of TAXONOMY_DOMAINS) {
+      if (covered.has(domain)) continue;
+      const curves = [summary?.domain_curves_border?.[domain], summary?.domain_curves_point?.[domain]]
+        .filter(curve => curve !== undefined);
+      // Explicit published zero curves establish coverage; absent curves or
+      // positive curves without corresponding POIs cannot establish a zero.
+      if (curves.length && curves.every(curve => Array.isArray(curve) &&
+          curve.length === 26 && Array.from(curve).every(n => n === 0))) covered.add(domain);
+    }
+    const uncovered = requiredDomains.filter(domain => !covered.has(domain));
+    if (uncovered.length) throw new Error(`Destination data unavailable for "${normalized}" in this legacy bundle: ${uncovered.join(', ')}`);
+    return covered.size === loaded.loadedDomains?.size ? loaded : { ...loaded, loadedDomains: covered };
+  };
   const existing = siteCache.get(normalized);
-  if (existing) return existing;
+  if (existing) return requireLegacyCoverage(existing);
 
   const inflight = inflightMonolithicSites.get(normalized);
-  if (inflight) return inflight;
+  if (inflight) return requireLegacyCoverage(await inflight);
 
   const url = resolveSiteBundleUrl(baseUrl, normalized, summary);
 
@@ -670,7 +687,8 @@ export async function fetchSiteBundle(
       }
       assertJsonResponse(res, `Campus bundle "${normalized}"`);
       const raw = (await res.json()) as RawSiteBundle;
-      const enrichedPois = (raw.pois ?? []).map(enrichPoiTaxonomy);
+      if (!Array.isArray(raw.pois)) throw new Error(`Invalid destination data for "${normalized}"`);
+      const enrichedPois = raw.pois.map(enrichPoiTaxonomy);
       const indexed = indexSiteGraph({ ...raw, pois: enrichedPois });
       indexed.isSplitBundle = false;
       indexed.loadedDomains = detectLoadedDomainsFromPois(enrichedPois);
@@ -685,5 +703,5 @@ export async function fetchSiteBundle(
     });
 
   inflightMonolithicSites.set(normalized, req);
-  return req;
+  return requireLegacyCoverage(await req);
 }

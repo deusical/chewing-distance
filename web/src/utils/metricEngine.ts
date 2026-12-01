@@ -1,5 +1,6 @@
 import type { NormalizedGroupMetrics, SiteSummary } from '../types/data';
-import { getDomainById, getTypeByCode, getTypeByPath, lensTokens, parseLensCodes } from './taxonomy';
+import { getDomainById, getRequiredDomainsForLens, getTypeByCode, getTypeByPath, lensTokens, parseLensCodes } from './taxonomy';
+import { getDomainCoverage } from './domainCoverage';
 
 export type MetricOrigin = 'boundary' | 'point';
 export type MetricMeasure = 'count' | 'time_to_count' | 'nearest' | 'gain' | 'ratio';
@@ -27,6 +28,7 @@ export interface ArrivalSite {
 }
 export interface ArrivalMetricsState {
   status: 'idle' | 'loading' | 'ready' | 'unavailable';
+  reason?: 'not_published' | 'failed';
   bySite: Record<string, ArrivalSite>;
 }
 
@@ -128,6 +130,7 @@ function indexedCount(site: SiteSummary, lens: string, origin: MetricOrigin, min
       const values = keys.map(read);
       return values.every(v => v !== null) ? values.reduce<number>((s, v) => s + (v ?? 0), 0) : null;
     }
+    if (getRequiredDomainsForLens(token).every(d => getDomainCoverage(site, d) === 'zero')) return 0;
     if (getDomainById(token)) {
       const v = valid(domains?.[token]?.[minutes]);
       if (v !== null) return v;
@@ -151,18 +154,23 @@ export function evaluateMetric(site: SiteSummary, query: MetricQuery, groups: No
   let codes: ReadonlySet<number>;
   try { codes = parseLensCodes(lens); } catch { return unavailable; }
   if (!codes.size) return unavailable;
-  const domains = [...codes].map(code => getTypeByCode(code)?.domain);
-  if (domains.some(domain => !domain || (site.graph_hash && site.poi_hashes && !site.poi_hashes[domain]))) return unavailable;
+  const domains = [...new Set([...codes].map(code => getTypeByCode(code)?.domain))];
+  if (domains.some(domain => !domain || getDomainCoverage(site, domain) === 'unavailable')) return unavailable;
+  const allZero = domains.every(domain => domain && getDomainCoverage(site, domain) === 'zero');
   const row = arrivalRow(site, groups);
-  const indexed = row && domains.every(domain => domain && !!row.poi_hashes?.[domain]) ? row : undefined;
+  const indexed = row && domains.every(domain => domain &&
+    (getDomainCoverage(site, domain) === 'zero' || !!row.poi_hashes?.[domain])) ? row : undefined;
   const curves: Partial<Record<MetricOrigin, number[]>> = {};
   const at = (m: number, o = origin): number | null => {
     if (!Number.isFinite(m) || m < 0 || m > 25 || m > (site.valid_until_min ?? 25)) return null;
+    if (allZero) return 0;
     if (indexed && Number.isInteger(m * 2)) {
       let curve = curves[o];
       if (!curve) {
         curve = Array<number>(51).fill(0);
         for (const code of codes) {
+          const domain = getTypeByCode(code)?.domain;
+          if (domain && getDomainCoverage(site, domain) === 'zero') continue;
           for (const [bin, count] of indexed.types[String(code)]?.[o === 'boundary' ? 0 : 1] ?? []) curve[bin] += count;
         }
         for (let bin = 1; bin < curve.length; bin++) curve[bin] += curve[bin - 1];
@@ -186,6 +194,7 @@ export function evaluateMetric(site: SiteSummary, query: MetricQuery, groups: No
   const target = query.measure === 'nearest' ? 1 : query.count ?? 10;
   if (!Number.isInteger(target) || target < 1) return unavailable;
   if (!Number.isFinite(minutes) || minutes < 0 || minutes > 25) return unavailable;
+  if (allZero) return { ...unavailable, status: 'not_reached', horizonMinutes: Math.min(minutes, site.valid_until_min ?? 25) };
   const resolutionMinutes = indexed ? 0.5 : 1;
   const end = Math.floor(Math.min(minutes, site.valid_until_min ?? 25, 25) / resolutionMinutes) * resolutionMinutes;
   for (let m = 0; m <= end; m += resolutionMinutes) {

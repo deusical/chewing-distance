@@ -46,7 +46,9 @@ Schema 1.0 stores `bin_seconds: 30`, `max_seconds: 1500`, and
 dictionary of primary taxonomy codes. Each code contains two sparse histograms
 (boundary, then main point) of `[bin,count]` pairs. Bin zero is exact zero;
 bin k covers ((k-1)*30,k*30] seconds. Restricted destinations are excluded.
-Missing codes in a covered domain mean zero; missing domains/sites do not.
+Missing codes in a covered domain mean zero. Omitted split-release domains with
+an explicit `domain_10m` pair `[0, 0]` are published empty pools (see [DATA.md](DATA.md));
+other missing domains/sites are unavailable.
 The browser only uses a site row whose hashes match the current release.
 
 ## Local preview with published read-only data
