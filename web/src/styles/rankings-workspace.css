@@ -769,6 +769,15 @@
   }
 }
 
+@media (max-width: 360px) {
+  .rankings-scope-search > .select-input { max-width: 100%; }
+}
+
+@media (min-width: 500px) and (max-width: 680px) and (max-height: 520px) and (orientation: landscape) {
+  .rankings-page .metric-measurement-picker:not([data-expanded='true']) { flex: 1 1 235px; }
+  .rankings-page .rankings-query-actions { flex: 1 1 235px; }
+}
+
 @media (max-width: 560px) {
   .rankings-panel-actions { gap: 4px; }
   .rankings-site-inspector { padding: 9px var(--workspace-inset); }

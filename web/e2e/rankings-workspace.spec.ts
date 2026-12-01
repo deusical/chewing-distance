@@ -35,3 +35,33 @@ test('narrow leaderboard shows evaluated coverage before the result rows', async
   expect(bounds!.y + bounds!.height).toBeLessThan(790);
   await expect(page.locator('.rankings-table-scroll tbody tr')).toHaveCount(5);
 });
+
+test('phone filters retain readable labels and short landscape packs query actions', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/?view=rankings&col=universities');
+  const state = page.getByRole('combobox', { name: 'Filter by US state' });
+  await expect(state).toBeVisible();
+  const room = await state.evaluate((el: HTMLSelectElement) => {
+    const style = getComputedStyle(el);
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = style.font;
+    return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      - context.measureText(el.options[el.selectedIndex].text).width;
+  });
+  // Leave space for the native select arrow as well as the current option.
+  expect(room).toBeGreaterThanOrEqual(16);
+  await expect(page.getByRole('searchbox', { name: /Filter campuses/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.setViewportSize({ width: 568, height: 320 });
+  const measurement = page.locator('.metric-measurement-picker');
+  const actions = page.locator('.rankings-query-actions');
+  await expect(measurement).toBeVisible();
+  await expect(actions).toBeVisible();
+  const measureBox = (await measurement.boundingBox())!;
+  const actionBox = (await actions.boundingBox())!;
+  expect(actionBox.x).toBeGreaterThanOrEqual(measureBox.x + measureBox.width);
+  expect(Math.abs(actionBox.y - measureBox.y)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Requirements', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Add requirement' })).toBeVisible();
+});
