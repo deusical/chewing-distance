@@ -37,7 +37,7 @@ test('route selection follows the current Explorer results and resets directory 
   // The already cached legacy food bundle cannot answer an unpublished domain.
   await page.getByRole('button', { name: 'Grocery', exact: true }).click();
   await expect(page.locator('.poi-directory [role=alert]')).toContainText('unavailable');
-  await expect(page.locator('.kpi-hero-num')).toHaveText('â€”');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('—');
   await expect(rows).toHaveCount(0);
   await page.getByRole('button', { name: 'Food & Drink', exact: true }).click();
   await expect(rows.first()).toBeVisible();
@@ -62,7 +62,7 @@ test('missing destination coverage is unavailable, not a zero count or stale res
   await rows.first().click();
   await page.getByRole('button', { name: 'Grocery', exact: true }).click();
   await expect(page.locator('.poi-directory [role=alert]')).toContainText('unavailable');
-  await expect(page.locator('.kpi-hero-num')).toHaveText('â€”');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('—');
   await expect(rows).toHaveCount(0);
   await expect(page.locator('.map-hint-pill')).toHaveText('Walking data unavailable');
   await expect(page.locator('.poi-directory').getByRole('button', { name: 'Retry' })).toBeVisible();
@@ -95,7 +95,7 @@ test('omitted zero domains retain valid Explorer and Rankings results for All ty
   await page.goto('/?view=rankings&col=universities&lens=all', { waitUntil: 'domcontentloaded' });
   const cell = (name: string) => page.locator('.rankings-table-scroll tbody tr').filter({ hasText: name }).locator('td.col-primary-metric');
   await expect(cell('Fixture Positive')).toHaveText('2');
-  await expect(cell('Fixture Missing')).toHaveText('â€”');
+  await expect(cell('Fixture Missing')).toHaveText('—');
 });
 
 test('Explorer keyboard route actions and mobile map context retain the selected destination', async ({ page }) => {
