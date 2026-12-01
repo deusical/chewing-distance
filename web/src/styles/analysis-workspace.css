@@ -103,42 +103,68 @@
 
 /* Only one visible seam. The independent 14px hit target does not consume grid
    width or require parallel borders. Keyboard resizing gets a clear focus cue. */
-.workspace-split-handle { display: none; }
+.workspace-split-handle {
+  position: absolute;
+  inset-block: 0;
+  left: var(--table-share, 50%);
+  transform: translateX(-50%);
+  --workspace-split-target: 14px;
+  --workspace-split-seam: 50%;
+  width: var(--workspace-split-target);
+  display: none;
+  place-items: center;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.workspace-split-handle::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: var(--workspace-split-seam);
+  transform: translateX(-50%);
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.workspace-split-grip {
+  position: absolute;
+  left: var(--workspace-split-seam);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  pointer-events: auto;
+}
+.workspace-split-handle:hover::before,
+.workspace-split-handle:focus-visible::before { background: var(--accent); }
+.workspace-split-handle[aria-orientation='vertical']:is(:hover, :focus-visible)::before { width: 2px; }
+/* Same seam and grip, rotated for a stacked workspace. In-flow so it can never
+   cover an adjacent input or scrollbar. */
+.workspace-split-handle[aria-orientation='horizontal'] {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: var(--workspace-split-target);
+  flex: 0 0 var(--workspace-split-target);
+  display: grid;
+  cursor: row-resize;
+}
+.workspace-split-handle[aria-orientation='horizontal']::before {
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+  width: auto;
+  height: 1px;
+}
+.workspace-split-handle[aria-orientation='horizontal']:is(:hover, :focus-visible)::before { height: 2px; }
+.workspace-split-handle[aria-orientation='horizontal'] .workspace-split-grip { width: 28px; height: 5px; }
+.workspace-split-handle:hover .workspace-split-grip,
+.workspace-split-handle:focus-visible .workspace-split-grip { background: var(--accent); }
+.workspace-split-handle:focus-visible { outline: none; }
 @media (min-width: 1181px) {
-  .workspace-split-handle {
-    position: absolute;
-    inset-block: 0;
-    left: var(--table-share, 50%);
-    transform: translateX(-50%);
-    width: 14px;
-    display: grid;
-    place-items: center;
-    z-index: 5;
-    cursor: col-resize;
-    touch-action: none;
-    outline: none;
-  }
-  .workspace-split-handle::before {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 1px;
-    background: var(--border);
-    pointer-events: none;
-  }
-  .workspace-split-grip {
-    position: relative;
-    width: 5px;
-    height: 28px;
-    border-radius: 3px;
-    background: var(--border-strong);
-    pointer-events: none;
-  }
-  .workspace-split-handle:hover::before,
-  .workspace-split-handle:focus-visible::before { width: 2px; background: var(--accent); }
-  .workspace-split-handle:hover .workspace-split-grip,
-  .workspace-split-handle:focus-visible .workspace-split-grip { background: var(--accent); }
-  .workspace-split-handle:focus-visible { outline: none; }
+  .workspace-split-handle { display: grid; }
 }
