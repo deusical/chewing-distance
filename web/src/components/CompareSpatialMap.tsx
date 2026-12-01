@@ -8,7 +8,8 @@ import React, {
 } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ExternalLink, Loader2, RotateCcw } from 'lucide-react';
+import { ExternalLink, Hand, Loader2, RotateCcw } from 'lucide-react';
+import { Button, Select } from './ui/Controls';
 import {
   buildRouteToPoi,
   evaluatePois,
@@ -86,6 +87,8 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
   const covered = coversCompareMinute(summary.valid_until_min, walkMins);
   const published = hasPublishedCompareDomains(summary, lens);
   const [selectedPoiId, setSelectedPoiId] = useState<string | null>(null);
+  const [coarsePointer, setCoarsePointer] = useState(() => window.matchMedia('(pointer: coarse)').matches);
+  const [panEnabled, setPanEnabled] = useState(false);
   const mapHostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const rendererRef = useRef<L.Canvas | null>(null);
@@ -189,8 +192,6 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
     const el = mapHostRef.current;
     if (!el || mapRef.current) return;
 
-    const compactTouchLayout =
-      typeof window !== 'undefined' && window.innerWidth <= 680;
     const renderer = L.canvas({ padding: 0.35 });
     const map = L.map(el, {
       center: [summary.lat, summary.lon],
@@ -200,7 +201,7 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
       zoomControl: true,
       attributionControl: true,
       scrollWheelZoom: false,
-      dragging: !compactTouchLayout,
+      dragging: !coarsePointer,
       touchZoom: true,
     });
     const tiles = makeBasemapGroup(theme === 'dark' ? 'dark' : 'streets').addTo(map);
@@ -241,6 +242,23 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
     // Theme and walking-budget changes update tiles/layers without rebuilding Leaflet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary.id, summary.lat, summary.lon]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(pointer: coarse)');
+    const onChange = () => {
+      setCoarsePointer(query.matches);
+      setPanEnabled(false);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    const dragging = mapRef.current?.dragging;
+    if (!dragging) return;
+    if (coarsePointer && !panEnabled) dragging.disable();
+    else dragging.enable();
+  }, [coarsePointer, panEnabled, summary.id]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -466,6 +484,22 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
     if (!routing || !selectedPoiId) return null;
     return routing.evalPois.find((item) => item.reachable && item.poi.id === selectedPoiId) ?? null;
   }, [routing, selectedPoiId]);
+  const reachablePois = useMemo(() =>
+    (routing?.evalPois.filter(item => item.reachable) ?? [])
+      .sort((a, b) => a.poi.name.localeCompare(b.poi.name) || a.walkMin - b.walkMin),
+    [routing]);
+
+  const selectRoute = (id: string) => {
+    const item = reachablePois.find(p => p.poi.id === id) ?? null;
+    selectedPoiIdRef.current = item?.poi.id ?? null;
+    setSelectedPoiId(item?.poi.id ?? null);
+    drawRoute(item);
+    // Keep the comparable framing whenever the destination is already visible.
+    if (item) mapRef.current?.panInside([item.poi.lat, item.poi.lon], {
+      padding: [36, 36],
+      animate: false,
+    });
+  };
 
   const originLabel =
     routing?.origin.label ??
@@ -512,25 +546,41 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
             {published && <button type="button" className="btn-sm" onClick={() => setRetry((n) => n + 1)}>Retry</button>}
           </div>
         )}
-        <button
-          type="button"
-          className="btn-sm compare-spatial-reset"
-          onClick={fitPhysicalScale}
-          title="Reset to the shared physical map scale"
-        >
-          <RotateCcw size={12} />
-          <span>Reset scale</span>
-        </button>
+        <div className="compare-map-actions">
+          {coarsePointer && (
+            <Button className="compare-pan-toggle" aria-pressed={panEnabled}
+              data-active={panEnabled}
+              onClick={() => setPanEnabled(enabled => !enabled)}
+              aria-label={`${summary.name}: ${panEnabled ? 'Scroll page' : 'Pan map'}`}>
+              <Hand size={14} /> {panEnabled ? 'Scroll page' : 'Pan map'}
+            </Button>
+          )}
+          <Button
+            className="compare-spatial-reset"
+            onClick={fitPhysicalScale}
+            aria-label={`Reset scale for ${summary.name}`}
+            title="Reset to the shared physical map scale"
+          >
+            <RotateCcw size={12} />
+            <span>Reset scale</span>
+          </Button>
+        </div>
       </div>
 
       <footer className="compare-spatial-pane-footer">
-        <span
-          className="compare-spatial-route-summary"
-          title={loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable.' : routeLabel(selectedPoi)}
-        >
-          {loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable.' :
-            !covered && selectedPoi ? `Available data: ${routeLabel(selectedPoi)}` : routeLabel(selectedPoi)}
-        </span>
+        <div className="compare-route-control">
+          <Select aria-label={`Reachable destinations from ${summary.name}`}
+            value={selectedPoi?.poi.id ?? ''}
+            disabled={loading || !!loadError || reachablePois.length === 0}
+            onChange={event => selectRoute(event.target.value)}>
+            <option value="">{loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable' :
+              reachablePois.length === 0 ? (covered ? 'No reachable places' : 'No places in available data') : 'Choose a reachable place…'}</option>
+            {reachablePois.map(item => <option key={item.poi.id} value={item.poi.id}>{routeLabel(item)}</option>)}
+          </Select>
+          {selectedPoi && <span className="compare-spatial-route-summary" role="status">
+            {!covered ? 'Available data: ' : ''}{routeLabel(selectedPoi)}
+          </span>}
+        </div>
         <button
           type="button"
           className="btn-sm"
