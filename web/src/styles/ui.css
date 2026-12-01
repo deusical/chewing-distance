@@ -115,7 +115,7 @@
   white-space: nowrap;
 }
 .workspace-action:hover { background: var(--surface-2); color: var(--text); }
-.workspace-action[data-active='true'] { color: var(--accent); background: var(--accent-soft); }
+.workspace-action[data-active='true'] { color: var(--accent-text); background: var(--accent-soft); }
 .workspace-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -152,6 +152,74 @@
   background: var(--surface-1); color: var(--text);
   border: 1px solid var(--border-strong); border-radius: var(--ui-radius-panel);
   box-shadow: var(--shadow-lg); overflow: auto;
+}
+
+/* The lens overlay uses the shared focus and collision primitives while retaining
+   its dense layout. Only the middle region scrolls; Done is always reachable. */
+.ui-popover.lens-types-popover {
+  width: 360px;
+  max-height: min(440px, var(--available-height, calc(100dvh - 16px)));
+}
+.ui-dialog.lens-types-sheet {
+  top: auto;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 560px);
+  max-width: 100%;
+  max-height: min(74dvh, 680px);
+  border-radius: 14px 14px 0 0;
+  border-bottom: 0;
+}
+.lens-types-popover .lens-pop-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.lens-types-popover .lens-pop-quick,
+.lens-types-popover .lens-pop-note { flex-shrink: 0; }
+.lens-types-popover .lens-pop-quick-item > span:nth-child(2),
+.lens-types-popover .lens-type-label { overflow-wrap: anywhere; }
+.lens-types-popover .lens-pop-search-input { min-width: 0; width: 100%; }
+.lens-types-popover .lens-pop-quick-item[data-state='explicit'] .lens-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.lens-types-popover .lens-pop-quick-item[data-state='implied'] .lens-check {
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lens-types-popover .lens-pop-quick-item[data-state='partial'] .lens-check {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lens-types-popover .lens-prompt-btn[data-primary='true'] { color: var(--surface-1); }
+.lens-types-popover button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lens-selection .lens-pill-label { min-width: 0; }
+.lens-selection .lens-pill-x { flex-shrink: 0; }
+.lens-types-sheet .lens-pop-head { padding-block: 6px 0; }
+.lens-types-sheet .lens-icon-btn { width: 36px; height: 36px; }
+.lens-types-sheet .lens-type-row { min-height: 40px; }
+.lens-types-sheet .lens-pop-quick-item { min-height: 36px; }
+.lens-types-sheet .lens-pop-foot { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.lens-types-sheet .lens-prompt-btn { min-height: 36px; }
+@media (max-width: 560px) {
+  .lens-picker .lens-pill-label { white-space: normal; overflow-wrap: anywhere; }
+  .lens-picker .lens-pill-x { min-height: 28px; }
+  .lens-types-sheet .lens-pop-search-input { font-size: 16px; }
+}
+@media (max-height: 520px) {
+  .ui-dialog.lens-types-sheet { max-height: 96dvh; }
+  .lens-types-popover .lens-pop-content { overflow-y: auto; }
+  .lens-types-popover .lens-pop-body { flex: 0 0 auto; overflow: visible; }
 }
 
 .query-field {

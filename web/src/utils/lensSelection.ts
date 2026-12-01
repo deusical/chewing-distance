@@ -95,12 +95,26 @@ export type TypeSelectionState = 'explicit' | 'implied' | 'none';
  * group or domain is selected. `none`: not selected.
  */
 export function getTypeSelectionState(lens: string, typePath: string): TypeSelectionState {
-  const s = getSelectionState(lens);
+  return getTypeSelectionStateFromSelection(getSelectionState(lens), typePath);
+}
+
+/** Reuse a parsed selection while rendering all types in a picker. */
+export function getTypeSelectionStateFromSelection(s: SelectionState, typePath: string): TypeSelectionState {
   if (s.types.has(typePath)) return 'explicit';
   const typ = getTypeByPath(typePath);
   if (!typ) return 'none';
   if (s.all || s.domains.has(typ.domain) || s.groups.has(typ.groupPath)) return 'implied';
   return 'none';
+}
+
+export type GroupSelectionState = TypeSelectionState | 'partial';
+
+export function getGroupSelectionState(s: SelectionState, groupPath: string): GroupSelectionState {
+  const group = getGroupByPath(groupPath);
+  if (!group) return 'none';
+  if (s.groups.has(groupPath)) return 'explicit';
+  if (s.all || s.domains.has(group.domain)) return 'implied';
+  return group.types.some(type => s.types.has(type.path)) ? 'partial' : 'none';
 }
 
 function finalize(tokens: Iterable<string>, fallbackDomain: TaxonomyDomainId): string {

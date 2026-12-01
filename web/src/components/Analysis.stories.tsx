@@ -39,6 +39,12 @@ function QueryExample({ initial }: { initial: PrimaryMeasurement }) {
 export const Reachability: Story = { render: () => <QueryExample initial="border_10m" /> };
 export const TimeToTarget: Story = { render: () => <QueryExample initial="time_to_count:point:25:10" /> };
 
+function CombinedLensExample() {
+  const [lens, setLens] = useState('food.meals,food.boba,health.pharmacy,transit');
+  return <Panel style={{ maxWidth: 360 }}><LensPicker lens={lens} onChangeLens={setLens} variant="bar" /></Panel>;
+}
+export const CombinedLens: Story = { render: () => <CombinedLensExample /> };
+
 function RequirementsExample({ empty = false }: { empty?: boolean }) {
   const [rules, setRules] = useState<Requirement[]>(empty ? [] : [
     { id: 'r1', lens: 'food', origin: 'point', minutes: 10, minCount: 30 },
