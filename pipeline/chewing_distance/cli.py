@@ -370,6 +370,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Show how many files would upload/skip/delete without mutating R2.",
     )
+    p_pub.add_argument(
+        "--expected-release",
+        help="Approved candidate SHA-256 from a dry run (required for production writes).",
+    )
 
     return parser
 
@@ -699,6 +703,7 @@ def _cmd_publish(args: argparse.Namespace) -> int:
             force=args.force,
             delete_stale=args.delete,
             dry_run=args.dry_run,
+            expected_release=args.expected_release,
         )
     except (RuntimeError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

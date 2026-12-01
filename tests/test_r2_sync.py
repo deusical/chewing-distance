@@ -466,7 +466,10 @@ def test_production_publish_preserves_baseline(tmp_path: Path, monkeypatch: pyte
     dry = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
     assert dry.dry_run and not client.put_order
     assert not list(tmp_path.glob("cache/release-backups/*"))
-    sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client)
+    with pytest.raises(RuntimeError, match="approved dry-run digest"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release="wrong")
+    assert not client.put_order
+    sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release=dry.release_digest)
     backup, = list(tmp_path.glob("cache/release-backups/*"))
     assert (backup / "index.json").read_bytes() == previous
     assert (backup / "collections.json").read_bytes() == b"{}"
@@ -489,3 +492,44 @@ def test_production_publish_cannot_bypass_validation_or_delete(tmp_path: Path, m
     assert not client.put_order
     assert cli_main(["publish", "--bucket", DEFAULT_R2_BUCKET, "--skip-validate"]) == 1
     assert cli_main(["update", "--manifest", str(tmp_path / "missing.json"), "--publish"]) == 1
+
+
+def test_production_rejects_conflicting_alias_and_stages_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    monkeypatch.setattr("chewing_distance.r2_sync.PIPELINE_DIR", tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    body = (data_dir / "sites/a.json").read_bytes()
+    digest = hashlib.md5(body).hexdigest()[:8]
+    candidate = json.dumps({"count": 2, "sites": [{"id": "a", "hash": digest}, {"id": "b"}]}).encode()
+    (data_dir / "index.json").write_bytes(candidate)
+    (data_dir / "collections.json").write_bytes(b'{"new":true}')
+    alias = data_dir / f"sites/a.{digest}.json"
+    alias.write_bytes(b"wrong")
+    previous = json.dumps({"count": 1, "sites": [{"id": "a"}]}).encode()
+    client = _FakeS3Client({"index.json": previous, "collections.json": b"{}"})
+    with pytest.raises(RuntimeError, match="Conflicting hashed release bundle"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order
+    alias.write_bytes(body)
+    dry = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    client.fail_put_keys.add("sites/b.json")
+    with pytest.raises(OSError, match="Simulated upload failure"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release=dry.release_digest)
+    assert client.remote["collections.json"] == b"{}"
+    assert client.remote["index.json"] == previous
+
+
+def test_production_checks_collection_membership(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    candidate = {"schema_version": "3.0", "count": 2, "sites": [
+        {"id": "a", "collection": "first"}, {"id": "b", "collection": "first"},
+    ]}
+    (data_dir / "index.json").write_text(json.dumps(candidate), encoding="utf-8")
+    (data_dir / "collections.json").write_text(json.dumps({
+        "schema_version": "1.0", "collections": [{"id": "first", "count": 1, "site_ids": ["a"]}],
+    }), encoding="utf-8")
+    client = _FakeS3Client()
+    with pytest.raises(RuntimeError, match="Production collection validation failed"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order
