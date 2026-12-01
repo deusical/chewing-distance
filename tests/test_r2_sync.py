@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from chewing_distance.cli import main as cli_main
 from chewing_distance.r2_sync import (
+    DEFAULT_R2_BUCKET,
     IMMUTABLE_SITE_CACHE_CONTROL,
     INDEX_CACHE_CONTROL,
     SITE_CACHE_CONTROL,
@@ -54,6 +57,9 @@ class _FakeS3Client:
     def get_paginator(self, name: str) -> _FakePaginator:
         assert name == "list_objects_v2"
         return _FakePaginator(self.remote)
+
+    def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+        return {"Body": io.BytesIO(self.remote[Key])}
 
     def put_object(
         self,
@@ -178,7 +184,7 @@ def test_cli_publish_missing_credentials_returns_clean_error(
     monkeypatch.delenv("R2_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("R2_SECRET_ACCESS_KEY", raising=False)
 
-    rc = cli_main(["publish", "--data-dir", str(data_dir), "--skip-validate"])
+    rc = cli_main(["publish", "--data-dir", str(data_dir), "--bucket", "bkt", "--skip-validate"])
     assert rc == 1
     err = capsys.readouterr().err
     assert "ERROR: Missing R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY" in err
@@ -441,3 +447,89 @@ def test_sync_refuses_incomplete_slim_fixture_checkout(tmp_path: Path) -> None:
     # Explicit allow_partial=True overrides the guard when intentionally testing partial uploads
     partial_summary = sync_data_to_r2(slim_dir, bucket="bkt", client=client, allow_partial=True)
     assert partial_summary.uploaded == 4
+
+
+def test_production_publish_preserves_baseline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    monkeypatch.setattr("chewing_distance.r2_sync.PIPELINE_DIR", tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    candidate = json.dumps({"count": 2, "sites": [{"id": "a"}, {"id": "b"}]}).encode()
+    (data_dir / "index.json").write_bytes(candidate)
+    previous = json.dumps({"count": 2, "sites": [{"id": "a"}, {"id": "c"}]}).encode()
+    client = _FakeS3Client({"index.json": previous, "collections.json": b"{}", "sites/c.oldhash.json": b"{}"})
+    with pytest.raises(RuntimeError, match="Refusing to drop 1 published site"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client)
+    assert not client.put_order
+    assert not list(tmp_path.glob("cache/release-backups/*"))
+    previous = json.dumps({"count": 1, "sites": [{"id": "a"}]}).encode()
+    client.remote["index.json"] = previous
+    dry = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert dry.dry_run and not client.put_order
+    assert not list(tmp_path.glob("cache/release-backups/*"))
+    with pytest.raises(RuntimeError, match="approved dry-run digest"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release="wrong")
+    assert not client.put_order
+    sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release=dry.release_digest)
+    backup, = list(tmp_path.glob("cache/release-backups/*"))
+    assert (backup / "index.json").read_bytes() == previous
+    assert (backup / "collections.json").read_bytes() == b"{}"
+    assert client.put_order[-1][0] == "index.json"
+    assert client.remote["index.json"] == candidate
+    assert "sites/c.oldhash.json" in client.remote
+    assert not client.deleted_batches
+
+
+def test_production_publish_cannot_bypass_validation_or_delete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    client = _FakeS3Client()
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=False, errors=["invalid bundle"]))
+    with pytest.raises(RuntimeError, match="Production validation failed"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client)
+    with pytest.raises(RuntimeError, match="retain prior objects"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, delete_stale=True)
+    with pytest.raises(RuntimeError, match="retain prior objects"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, allow_partial=True)
+    assert not client.put_order
+    assert cli_main(["publish", "--bucket", DEFAULT_R2_BUCKET, "--skip-validate"]) == 1
+    assert cli_main(["update", "--manifest", str(tmp_path / "missing.json"), "--publish"]) == 1
+
+
+def test_production_rejects_conflicting_alias_and_stages_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    monkeypatch.setattr("chewing_distance.r2_sync.PIPELINE_DIR", tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    body = (data_dir / "sites/a.json").read_bytes()
+    digest = hashlib.md5(body).hexdigest()[:8]
+    candidate = json.dumps({"count": 2, "sites": [{"id": "a", "hash": digest}, {"id": "b"}]}).encode()
+    (data_dir / "index.json").write_bytes(candidate)
+    (data_dir / "collections.json").write_bytes(b'{"new":true}')
+    alias = data_dir / f"sites/a.{digest}.json"
+    alias.write_bytes(b"wrong")
+    previous = json.dumps({"count": 1, "sites": [{"id": "a"}]}).encode()
+    client = _FakeS3Client({"index.json": previous, "collections.json": b"{}"})
+    with pytest.raises(RuntimeError, match="Conflicting hashed release bundle"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order
+    alias.write_bytes(body)
+    dry = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    client.fail_put_keys.add("sites/b.json")
+    with pytest.raises(OSError, match="Simulated upload failure"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release=dry.release_digest)
+    assert client.remote["collections.json"] == b"{}"
+    assert client.remote["index.json"] == previous
+
+
+def test_production_checks_collection_membership(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = _make_sample_data_dir(tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    candidate = {"schema_version": "3.0", "count": 2, "sites": [
+        {"id": "a", "collection": "first"}, {"id": "b", "collection": "first"},
+    ]}
+    (data_dir / "index.json").write_text(json.dumps(candidate), encoding="utf-8")
+    (data_dir / "collections.json").write_text(json.dumps({
+        "schema_version": "1.0", "collections": [{"id": "first", "count": 1, "site_ids": ["a"]}],
+    }), encoding="utf-8")
+    client = _FakeS3Client()
+    with pytest.raises(RuntimeError, match="Production collection validation failed"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order

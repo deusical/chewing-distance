@@ -13,7 +13,7 @@ from typing import Any
 PACKAGE_DIR = Path(__file__).resolve().parent
 PIPELINE_DIR = PACKAGE_DIR.parent
 PROJECT_ROOT = PIPELINE_DIR.parent
-DEFAULT_DATA_DIR = PROJECT_ROOT / "web" / "public" / "data"
+DEFAULT_DATA_DIR = PIPELINE_DIR / "data_out"
 
 DEFAULT_R2_ACCOUNT_ID = "c5acf6f266d5686a2433e920d9a639ea"
 DEFAULT_R2_BUCKET = "chewing-distance-data"
@@ -40,6 +40,7 @@ class R2SyncSummary:
     deleted: int
     bytes_uploaded: int
     dry_run: bool
+    release_digest: str | None = None
 
 
 def _strip_matching_quotes(val: str) -> str:
@@ -201,6 +202,73 @@ def _md5_hex(data: bytes) -> str:
     return hashlib.md5(data).hexdigest()
 
 
+def _release_ids(payload: bytes) -> set[str]:
+    """Reject a malformed or empty production release inventory."""
+    try:
+        index = json.loads(payload)
+        rows = index["sites"]
+        ids = {row["id"] for row in rows}
+        if not ids or len(ids) != len(rows) or index["count"] != len(rows):
+            raise ValueError("empty, duplicate or inconsistent site inventory")
+        if any(not isinstance(sid, str) or not sid for sid in ids):
+            raise ValueError("invalid site ID")
+        return ids
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("Invalid production release index") from exc
+
+
+def _check_release_aliases(index: dict[str, Any], files: list[tuple[str, Path]]) -> None:
+    """An explicitly hashed file must agree with the validated plain bundle."""
+    paths = dict(files)
+    for row in index["sites"]:
+        sid = row["id"]
+        if row.get("graph_hash"):
+            pairs = [(f"sites/{sid}/graph.json", f"sites/{sid}/graph.{row['graph_hash']}.json")]
+            pairs.extend(
+                (f"sites/{sid}/pois.{dom}.json", f"sites/{sid}/pois.{dom}.{digest}.json")
+                for dom, digest in row["poi_hashes"].items()
+            )
+        elif row.get("hash"):
+            pairs = [(f"sites/{sid}.json", f"sites/{sid}.{row['hash']}.json")]
+        else:
+            continue
+        for plain, alias in pairs:
+            source, target = paths.get(plain), paths.get(alias)
+            if source is None or target is None:
+                raise RuntimeError(f"Missing referenced release bundle: {alias}")
+            if source != target and source.read_bytes() != target.read_bytes():
+                raise RuntimeError(f"Conflicting hashed release bundle: {alias}")
+
+
+def _production_baseline(client: Any, bucket: str, remote: dict[str, str], candidate: bytes) -> dict[str, bytes]:
+    candidate_ids = _release_ids(candidate)
+    if "index.json" not in remote:
+        raise RuntimeError("Production index missing; refusing an unverified replacement")
+    previous = {"index.json": client.get_object(Bucket=bucket, Key="index.json")["Body"].read()}
+    missing = _release_ids(previous["index.json"]) - candidate_ids
+    if missing:
+        raise RuntimeError(f"Refusing to drop {len(missing)} published site(s): {', '.join(sorted(missing)[:10])}")
+    for key in TOP_LEVEL_META_FILES:
+        if key in remote:
+            previous[key] = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    return previous
+
+
+def _save_release_backup(previous: dict[str, bytes]) -> Path:
+    digest = hashlib.sha256()
+    for key, payload in sorted(previous.items()):
+        digest.update(key.encode())
+        digest.update(hashlib.sha256(payload).digest())
+    backup = PIPELINE_DIR / "cache" / "release-backups" / digest.hexdigest()
+    backup.mkdir(parents=True, exist_ok=True)
+    for key, payload in previous.items():
+        path = backup / key
+        path.write_bytes(payload)
+        if path.read_bytes() != payload:
+            raise RuntimeError(f"Failed to verify rollback metadata: {key}")
+    return backup
+
+
 def _cache_control_for_key(key: str) -> str:
     if key == "index.json":
         return INDEX_CACHE_CONTROL
@@ -269,13 +337,13 @@ def sync_data_to_r2(
     delete_stale: bool = False,
     dry_run: bool = False,
     allow_partial: bool = False,
+    expected_release: str | None = None,
     client: Any = None,
 ) -> R2SyncSummary:
     """Upload changed/new JSON files in `data_dir` to R2 with JSON + Cache-Control headers.
 
-    Uploads top-level metadata (`collections.json`, `taxonomy.json`, `metrics_groups.json`, `metrics_types.json`)
-    and `sites/**` first, waits for all pre-index uploads to succeed before uploading
-    `index.json`, then deletes stale remote keys when `delete_stale=True`.
+    Uploads site objects, then mutable metadata, then index.json. Production
+    requires full validation, an approved dry-run digest and preserved prior sites.
     """
     data_path = Path(data_dir)
     load_env_file()
@@ -283,6 +351,15 @@ def sync_data_to_r2(
     resolved_account = account_id or os.environ.get("R2_ACCOUNT_ID") or DEFAULT_R2_ACCOUNT_ID
     resolved_bucket = bucket or os.environ.get("R2_BUCKET") or DEFAULT_R2_BUCKET
 
+    production = resolved_bucket == DEFAULT_R2_BUCKET
+    if production:
+        if allow_partial or delete_stale:
+            raise RuntimeError("Production releases must be complete and retain prior objects")
+        from .validate import validate_data_dir
+
+        report = validate_data_dir(data_path)
+        if not report.ok:
+            raise RuntimeError(f"Production validation failed: {'; '.join(report.errors[:5])}")
     if client is None:
         resolved_key = access_key_id or os.environ.get("R2_ACCESS_KEY_ID")
         resolved_secret = secret_access_key or os.environ.get("R2_SECRET_ACCESS_KEY")
@@ -297,26 +374,54 @@ def sync_data_to_r2(
     _check_complete_local_dataset(data_path, allow_partial=allow_partial)
 
     all_local = [*pre_index_files, index_entry]
+    idx_key, idx_path = index_entry
+    idx_payload = idx_path.read_bytes().replace(b"\r\n", b"\n")
+    if production:
+        _release_ids(idx_payload)
+        index = json.loads(idx_payload)
+        _check_release_aliases(index, pre_index_files)
+        if index.get("schema_version") == "3.0":
+            from .release_collections import validate_release_collections
+
+            collections = json.loads((data_path / "collections.json").read_bytes())
+            errors = validate_release_collections(index, collections)
+            if errors:
+                raise RuntimeError(f"Production collection validation failed: {'; '.join(errors[:5])}")
+        if (data_path / "metrics_arrivals.json").is_file():
+            print("NOTE: metrics_arrivals.json is local-only and is not published.")
     remote_etags = _list_remote_etags(client, resolved_bucket)
+    previous = (
+        _production_baseline(client, resolved_bucket, remote_etags, idx_payload)
+        if production else {}
+    )
 
     pre_index_to_upload: list[tuple[str, bytes, str]] = []
     index_to_upload: tuple[str, bytes, str] | None = None
     skipped = 0
 
     top_level_meta_set = frozenset(TOP_LEVEL_META_FILES)
-    for key, path in pre_index_files:
+    candidate = hashlib.sha256()
+    for key, path in sorted(pre_index_files):
         payload = path.read_bytes()
         if key in top_level_meta_set and b"\r\n" in payload:
             payload = payload.replace(b"\r\n", b"\n")
+        candidate.update(key.encode() + b"\0" + hashlib.sha256(payload).digest())
         if not force and remote_etags.get(key) == _md5_hex(payload):
             skipped += 1
             continue
+        if production and _cache_control_for_key(key) == IMMUTABLE_SITE_CACHE_CONTROL:
+            if key in remote_etags and remote_etags[key] != _md5_hex(payload):
+                raise RuntimeError(f"Refusing to overwrite immutable object: {key}")
         pre_index_to_upload.append((key, payload, _cache_control_for_key(key)))
 
-    idx_key, idx_path = index_entry
-    idx_payload = idx_path.read_bytes()
-    if b"\r\n" in idx_payload:
-        idx_payload = idx_payload.replace(b"\r\n", b"\n")
+    candidate.update(idx_key.encode() + b"\0" + hashlib.sha256(idx_payload).digest())
+    release_digest = candidate.hexdigest()
+    if production:
+        print(f"Target: {resolved_bucket}; candidate release SHA-256: {release_digest}")
+        print(f"Candidate index: {hashlib.sha256(idx_payload).hexdigest()} ({len(_release_ids(idx_payload))} sites)")
+        print(f"Previous index: {hashlib.sha256(previous['index.json']).hexdigest()} ({len(_release_ids(previous['index.json']))} sites)")
+        if not dry_run and expected_release != release_digest:
+            raise RuntimeError("Production publication requires the approved dry-run digest (--expected-release)")
     if not force and remote_etags.get(idx_key) == _md5_hex(idx_payload):
         skipped += 1
     else:
@@ -336,24 +441,41 @@ def sync_data_to_r2(
 
     def _put_one(item: tuple[str, bytes, str]) -> str:
         key, payload, cache_control = item
-        client.put_object(
+        response = client.put_object(
             Bucket=resolved_bucket,
             Key=key,
             Body=payload,
             ContentType="application/json",
             CacheControl=cache_control,
         )
+        if production and (response.get("ETag") or "").strip('"').lower() != _md5_hex(payload):
+            raise RuntimeError(f"Upload checksum verification failed: {key}")
         return key
 
-    if not dry_run:
-        if pre_index_to_upload:
+    def _upload_batch(items: list[tuple[str, bytes, str]]) -> None:
+        if items:
             with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-                futures = [pool.submit(_put_one, item) for item in pre_index_to_upload]
+                futures = [pool.submit(_put_one, item) for item in items]
                 for fut in as_completed(futures):
                     fut.result()
 
-        if index_to_upload is not None:
-            _put_one(index_to_upload)
+    if not dry_run:
+        backup = None
+        if production and (pre_index_to_upload or index_to_upload):
+            backup = _save_release_backup(previous)
+            print(f"Previous release metadata saved to {backup}")
+        _upload_batch([item for item in pre_index_to_upload if item[0] not in top_level_meta_set])
+        if production and backup is not None:
+            if client.get_object(Bucket=resolved_bucket, Key="index.json")["Body"].read() != previous["index.json"]:
+                raise RuntimeError("Production index changed during upload; stop and reconcile before publishing")
+        try:
+            _upload_batch([item for item in pre_index_to_upload if item[0] in top_level_meta_set])
+            if index_to_upload is not None:
+                _put_one(index_to_upload)
+        except Exception as exc:
+            if backup is not None:
+                raise RuntimeError(f"Metadata/index upload failed; inspect production and restore from {backup} if necessary") from exc
+            raise
 
     deleted_count = 0
     if delete_stale and stale_keys:
@@ -374,4 +496,5 @@ def sync_data_to_r2(
         deleted=deleted_count,
         bytes_uploaded=bytes_uploaded,
         dry_run=dry_run,
+        release_digest=release_digest,
     )

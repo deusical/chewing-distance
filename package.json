@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npm --prefix web run dev",
-    "build": "npm --prefix web install --no-audit --no-fund && npm --prefix web run build",
+    "build": "npm --prefix web ci --no-audit --no-fund && npm --prefix web run build",
     "test": "npm --prefix web test",
     "typecheck": "npm --prefix web run typecheck",
     "data:publish": "python pipeline/publish_r2.py"
