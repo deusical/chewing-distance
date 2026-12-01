@@ -239,11 +239,14 @@ test('Explorer splitter resizes the list without changing the walking query or m
   await page.mouse.up();
   await expect.poll(width).toBe(575);
   await expect(handle).toHaveAttribute('aria-valuenow', '575');
-  await expect.poll(async () => (await camera())?.zoom).toBeCloseTo(beforeCamera.zoom, 4);
-  const afterCamera = (await camera())!;
+  // CSS layout can update before Leaflet's ResizeObserver invalidates the map.
+  // Poll the actual projected center, not only zoom (which may already match).
   const pixelScale = 256 * 2 ** beforeCamera.zoom;
-  expect(Math.abs(afterCamera.x - beforeCamera.x) * pixelScale).toBeLessThan(3);
-  expect(Math.abs(afterCamera.y - beforeCamera.y) * pixelScale).toBeLessThan(3);
+  await expect.poll(async () => {
+    const current = await camera();
+    if (!current || Math.abs(current.zoom - beforeCamera.zoom) > 0.0001) return Infinity;
+    return Math.max(Math.abs(current.x - beforeCamera.x), Math.abs(current.y - beforeCamera.y)) * pixelScale;
+  }).toBeLessThan(3);
   // The map-side hit target must not steal clicks from the first pixels of the zoom control.
   const zoomEdge = await page.locator('.leaflet-control-zoom-in').evaluate(el => {
     const rect = el.getBoundingClientRect();
