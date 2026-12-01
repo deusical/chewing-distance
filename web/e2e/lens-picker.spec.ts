@@ -77,11 +77,32 @@ test('short landscape picker leaves search, types and Done reachable', async ({ 
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Food & Drink types' });
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
-  await dialog.getByRole('searchbox', { name: 'Search Food & Drink types' }).fill('pizza');
+  const content = dialog.locator('.lens-pop-content');
+  const search = dialog.getByRole('searchbox', { name: 'Search Food & Drink types' });
+  const done = dialog.getByRole('button', { name: 'Done' });
+  const initial = await dialog.evaluate(el => {
+    const scroll = el.querySelector('.lens-pop-content')!.getBoundingClientRect();
+    const rows = [...el.querySelectorAll('.lens-type-row')];
+    return {
+      height: el.getBoundingClientRect().height,
+      visibleRows: rows.filter(row => {
+        const bounds = row.getBoundingClientRect();
+        return bounds.top >= scroll.top && bounds.bottom <= scroll.bottom;
+      }).length,
+      minRowHeight: Math.min(...rows.map(row => row.getBoundingClientRect().height)),
+    };
+  });
+  expect(initial.height).toBeLessThanOrEqual(352);
+  expect(initial.visibleRows).toBeGreaterThanOrEqual(6);
+  expect(initial.minRowHeight).toBeGreaterThanOrEqual(40);
+  await content.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await search.fill('pizza');
   const pizza = dialog.getByRole('checkbox', { name: 'Pizza', exact: true });
   await pizza.click();
   await expect(pizza).toHaveAttribute('data-state', 'explicit');
-  await dialog.getByRole('button', { name: 'Done' }).click();
+  await done.click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });

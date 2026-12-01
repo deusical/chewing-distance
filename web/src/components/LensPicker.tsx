@@ -253,6 +253,18 @@ export const LensPicker: React.FC<LensPickerProps> = ({
       >
         <X size={14} />
       </button>
+      <div className="lens-pop-search-row">
+        <Search size={13} className="lens-pop-search-icon" aria-hidden="true" />
+        <input
+          ref={searchInputRef}
+          type="search"
+          aria-label={`Search ${browseDef.shortLabel} types`}
+          className="search-box lens-pop-search-input"
+          placeholder={`Search ${browseDef.shortLabel.toLowerCase()} types…`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
     </div>
     <div className="lens-pop-content">
     <div
@@ -304,18 +316,6 @@ export const LensPicker: React.FC<LensPickerProps> = ({
           </button>
         );
       })}
-    </div>
-    <div className="lens-pop-search-row">
-      <Search size={13} className="lens-pop-search-icon" />
-      <input
-        ref={searchInputRef}
-        type="search"
-        aria-label={`Search ${browseDef.shortLabel} types`}
-        className="search-box lens-pop-search-input"
-        placeholder={`Search ${browseDef.shortLabel.toLowerCase()} types…`}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
     </div>
     {typesNote && <div className="lens-pop-note">{typesNote}</div>}
     <div className="lens-pop-body">
