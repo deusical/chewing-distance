@@ -14,6 +14,8 @@ import {
 import {
   addDomain,
   getSelectedDomains,
+  getSelectionState,
+  getGroupSelectionState,
   getTypeSelectionState,
   isDefaultLens,
   removeToken,
@@ -218,6 +220,14 @@ describe('selection edits (toggle, narrow, add, remove)', () => {
     expect(getTypeSelectionState('food.meals', RAMEN)).toBe('implied');
     expect(getTypeSelectionState('food', RAMEN)).toBe('implied');
     expect(getTypeSelectionState('food.boba', RAMEN)).toBe('none');
+  });
+
+  it('distinguishes explicit, inherited, partial and unselected groups', () => {
+    expect(getGroupSelectionState(getSelectionState('food.meals'), 'food.meals')).toBe('explicit');
+    expect(getGroupSelectionState(getSelectionState('food'), 'food.meals')).toBe('implied');
+    expect(getGroupSelectionState(getSelectionState('all'), 'food.meals')).toBe('implied');
+    expect(getGroupSelectionState(getSelectionState(RAMEN), 'food.meals')).toBe('partial');
+    expect(getGroupSelectionState(getSelectionState('food.boba'), 'food.meals')).toBe('none');
   });
 
   it('adds, replaces and removes whole domains and pills without silently dropping other items', () => {

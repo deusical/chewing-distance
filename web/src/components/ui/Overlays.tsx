@@ -22,14 +22,15 @@ export function AnchoredPopover({ open, onOpenChange, trigger, children, label, 
 }
 
 /** Base UI owns focus trapping, Escape, outside dismissal and restoration. */
-export function Modal({ open, onClose, label, initialFocus, className, children, onKeyDown }: {
+export function Modal({ open, onClose, label, initialFocus, finalFocus, className, children, onKeyDown }: {
   open: boolean; onClose: () => void; label: string; initialFocus?: RefObject<HTMLElement>;
+  finalFocus?: RefObject<HTMLElement>;
   className?: string; children: ReactNode; onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
 }) {
   return <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
     <Dialog.Portal>
       <Dialog.Backdrop className="ui-dialog-backdrop" />
-      <Dialog.Popup className={cx('ui-dialog', className)} aria-label={label} initialFocus={initialFocus} onKeyDown={onKeyDown}>
+      <Dialog.Popup className={cx('ui-dialog', className)} aria-label={label} aria-modal="true" initialFocus={initialFocus} finalFocus={finalFocus} onKeyDown={onKeyDown}>
         {children}
       </Dialog.Popup>
     </Dialog.Portal>

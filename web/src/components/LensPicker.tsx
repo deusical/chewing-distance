@@ -1,13 +1,12 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { AnchoredPopover, Modal } from './ui/Overlays';
+import { Check, ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
 import {
   getDomainById,
   getLensTokenLabel,
@@ -17,9 +16,9 @@ import {
 } from '../utils/taxonomy';
 import {
   getSelectedDomains,
-  getTypeSelectionState,
-  isGroupExplicit,
-  isDomainFullySelected,
+  getSelectionState,
+  getTypeSelectionStateFromSelection,
+  getGroupSelectionState,
   removeToken,
   selectDomain,
   toggleDomain,
@@ -43,7 +42,7 @@ export interface LensPickerProps {
 }
 
 const MAX_PILLS_COLLAPSED = 5;
-const SHEET_BREAKPOINT_PX = 560;
+const SHEET_MEDIA = '(max-width: 560px), (orientation: landscape) and (max-height: 520px)';
 
 function sumCodes(
   codes: ReadonlySet<number>,
@@ -78,6 +77,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
   variant = 'bar',
 }) => {
   const tokens = useMemo(() => lensTokens(lens), [lens]);
+  const selection = useMemo(() => getSelectionState(lens), [lens]);
   const selectedDomains = useMemo(() => getSelectedDomains(lens), [lens]);
 
   const [browseRaw, setBrowseRaw] = useState<TaxonomyDomainId>(
@@ -88,14 +88,14 @@ export const LensPicker: React.FC<LensPickerProps> = ({
   const [showAllPills, setShowAllPills] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [popStyle, setPopStyle] = useState<React.CSSProperties>({});
-  const [asSheet, setAsSheet] = useState(false);
+  const [asSheet, setAsSheet] = useState(() => typeof window !== 'undefined' && window.matchMedia(SHEET_MEDIA).matches);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const rootRef = useRef<HTMLDivElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const domainRowRef = useRef<HTMLDivElement>(null);
+  const restoreAfterTriggerChange = useRef(false);
 
   // The browsed domain always follows the selection when it leaves that domain (e.g. a
   // shared link or the command palette changed the lens).
@@ -104,6 +104,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
     : (tokenDomain(tokens[0]) ?? 'food');
   const browseDef = getDomainById(browse) ?? TAXONOMY_DOMAINS[0];
   const multiGroup = browseDef.groups.length > 1;
+  const allSelected = selection.all || selection.domains.has(browse);
 
   // Keep the browsed chip in view in the horizontally scrolling phone row.
   useEffect(() => {
@@ -125,89 +126,40 @@ export const LensPicker: React.FC<LensPickerProps> = ({
     setQuery('');
   }, []);
 
-  const updatePopoverPosition = useCallback(() => {
-    const btn = triggerRef.current;
-    if (!btn || typeof window === 'undefined') return;
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = document.documentElement.clientHeight || window.innerHeight;
-    if (vw <= SHEET_BREAKPOINT_PX) {
-      setAsSheet(true);
-      setPopStyle({
-        position: 'fixed',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        maxHeight: Math.round(vh * 0.74),
-        zIndex: 1850,
-      });
-      return;
-    }
-    setAsSheet(false);
-    const rect = btn.getBoundingClientRect();
-    const width = Math.min(360, vw - 16);
-    const left = Math.max(8, Math.min(rect.left, vw - width - 8));
-    const spaceBelow = vh - rect.bottom - 16;
-    if (spaceBelow < 260 && rect.top > spaceBelow) {
-      setPopStyle({
-        position: 'fixed',
-        left: Math.round(left),
-        bottom: Math.round(vh - rect.top + 6),
-        width,
-        maxHeight: Math.max(200, Math.min(420, rect.top - 16)),
-        zIndex: 1850,
-      });
-    } else {
-      setPopStyle({
-        position: 'fixed',
-        left: Math.round(left),
-        top: Math.round(rect.bottom + 6),
-        width,
-        maxHeight: Math.max(210, Math.min(420, spaceBelow)),
-        zIndex: 1850,
-      });
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    updatePopoverPosition();
-    if (window.innerWidth > SHEET_BREAKPOINT_PX) {
-      searchInputRef.current?.focus({ preventScroll: true });
-    }
-    window.addEventListener('resize', updatePopoverPosition);
-    window.addEventListener('scroll', updatePopoverPosition, true);
-    return () => {
-      window.removeEventListener('resize', updatePopoverPosition);
-      window.removeEventListener('scroll', updatePopoverPosition, true);
-    };
-  }, [open, updatePopoverPosition]);
-
   useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (
-        !rootRef.current?.contains(target) &&
-        !popoverRef.current?.contains(target)
-      ) {
-        closePopover();
-      }
+    const media = window.matchMedia(SHEET_MEDIA);
+    const update = (event: MediaQueryListEvent) => {
+      restoreAfterTriggerChange.current = open || document.activeElement === triggerRef.current;
+      closePopover();
+      setAsSheet(event.matches);
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closePopover();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, closePopover]);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [closePopover, open]);
+
+  // Changing overlay mode or removing the browsed category can replace the
+  // opener. Restore focus after the new trigger mounts and the overlay closes.
+  useEffect(() => {
+    if (!restoreAfterTriggerChange.current) return;
+    restoreAfterTriggerChange.current = false;
+    const frame = requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [asSheet, browse]);
 
   // A changed domain closes the type list.
   useEffect(() => {
     closePopover();
   }, [browse, closePopover]);
+
+  const changeFromPicker = (next: string) => {
+    const nextDomains = getSelectedDomains(next);
+    const nextBrowse = nextDomains.has(browseRaw) ? browseRaw : (tokenDomain(lensTokens(next)[0]) ?? 'food');
+    if (nextBrowse !== browse) {
+      restoreAfterTriggerChange.current = true;
+      closePopover();
+    }
+    onChangeLens(next);
+  };
 
   const handleDomainClick = (domain: TaxonomyDomainId) => {
     setBrowseRaw(domain);
@@ -228,6 +180,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
   const domainCount = sumCodes(browseDef.codes, liveCodeCounts);
 
   const typeRows = useMemo(() => {
+    if (!open) return [];
     const q = query.trim().toLowerCase();
     return browseDef.groups
       .map((grp) => {
@@ -250,13 +203,13 @@ export const LensPicker: React.FC<LensPickerProps> = ({
         return { grp, types };
       })
       .filter((row) => row.types.length > 0);
-  }, [browseDef, query, liveCodeCounts]);
+  }, [open, browseDef, query, liveCodeCounts]);
 
   const selectedTypeCount = tokens.filter(
     (t) => tokenDomain(t) === browse && t.split('.').length === 3,
   ).length;
   const selectedGroupLabels = browseDef.groups
-    .filter((grp) => isGroupExplicit(lens, grp.path))
+    .filter((grp) => selection.groups.has(grp.path))
     .map((grp) => grp.shortLabel);
   const subtypeParts = [
     ...selectedGroupLabels,
@@ -264,7 +217,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
       ? [`${selectedTypeCount} type${selectedTypeCount === 1 ? '' : 's'}`]
       : []),
   ];
-  const subtypeSummary = isDomainFullySelected(lens, browse)
+  const subtypeSummary = allSelected
     ? 'All'
     : subtypeParts.length === 0
       ? 'Custom'
@@ -287,8 +240,163 @@ export const LensPicker: React.FC<LensPickerProps> = ({
       ? 'Type-level rankings unavailable.'
       : null;
 
+  const panelContent = open ? (
+    <>
+    <div className="lens-pop-head">
+      <span className="lens-pop-title">{browseDef.shortLabel} types</span>
+      <button
+        type="button"
+        className="lens-icon-btn"
+        ref={closeButtonRef}
+        aria-label="Close"
+        onClick={closePopover}
+      >
+        <X size={14} />
+      </button>
+      <div className="lens-pop-search-row">
+        <Search size={13} className="lens-pop-search-icon" aria-hidden="true" />
+        <input
+          ref={searchInputRef}
+          type="search"
+          aria-label={`Search ${browseDef.shortLabel} types`}
+          className="search-box lens-pop-search-input"
+          placeholder={`Search ${browseDef.shortLabel.toLowerCase()} types…`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+    </div>
+    <div className="lens-pop-content">
+    <div
+      className="lens-pop-quick"
+      role="group"
+      aria-label={`${browseDef.shortLabel} quick type filters`}
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={allSelected ? true : selectedDomains.has(browse) ? 'mixed' : false}
+        data-state={selection.all ? 'implied' : allSelected ? 'explicit' : selectedDomains.has(browse) ? 'partial' : 'none'}
+        aria-description={selection.all ? 'Included by the all-categories selection. Activate to remove this category.' : undefined}
+        className="lens-pop-quick-item"
+        data-active={allSelected || undefined}
+        onClick={() => changeFromPicker(toggleDomain(lens, browse))}
+      >
+        <span className="lens-check" aria-hidden="true">
+          {allSelected ? <Check size={11} strokeWidth={3} /> : selectedDomains.has(browse) ? <Minus size={11} strokeWidth={3} /> : null}
+        </span>
+        <span>All {browseDef.shortLabel}</span>
+        {domainCount !== null && (
+          <span className="lens-count tabular">{domainCount}</span>
+        )}
+      </button>
+      {multiGroup && browseDef.groups.map((grp) => {
+        const state = getGroupSelectionState(selection, grp.path);
+        const explicit = state === 'explicit';
+        const count = sumCodes(grp.codes, liveCodeCounts);
+        return (
+          <button
+            key={grp.path}
+            type="button"
+            role="checkbox"
+            aria-checked={state === 'partial' ? 'mixed' : state !== 'none'}
+            data-state={state}
+            aria-description={state === 'implied' ? 'Included by a broader selection. Activate to narrow to this group.' : state === 'partial' ? 'Some types in this group are selected. Activate to select the entire group.' : undefined}
+            className="lens-pop-quick-item"
+            data-active={explicit || undefined}
+            onClick={() => changeFromPicker(toggleGroup(lens, grp.path))}
+          >
+            <span className="lens-check" aria-hidden="true">
+              {state === 'partial' ? <Minus size={11} strokeWidth={3} /> : state !== 'none' && <Check size={11} strokeWidth={3} />}
+            </span>
+            <span>{grp.shortLabel}</span>
+            {count !== null && (
+              <span className="lens-count tabular">{count}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+    {typesNote && <div className="lens-pop-note">{typesNote}</div>}
+    <div className="lens-pop-body">
+      {typeRows.map(({ grp, types }) => (
+        <div key={grp.path} className="lens-pop-section">
+          <div className="lens-pop-heading">{grp.label}</div>
+          {types.map(({ def, count }) => {
+            const state = getTypeSelectionStateFromSelection(selection, def.path);
+            return (
+              <button
+                key={def.code}
+                type="button"
+                role="checkbox"
+                aria-checked={state !== 'none'}
+                aria-description={state === 'implied' ? 'Included by a broader selection. Activate to narrow to this type.' : undefined}
+                className="lens-type-row"
+                data-state={state}
+                data-empty={count === 0 || undefined}
+                onClick={() => changeFromPicker(toggleType(lens, def.path))}
+              >
+                <span className="lens-check" aria-hidden="true">
+                  {state !== 'none' && <Check size={11} strokeWidth={3} />}
+                </span>
+                <span className="lens-type-label">{def.label}</span>
+                {count !== null && (
+                  <span className="lens-count tabular">{count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+      {typeRows.length === 0 && (
+        <div className="lens-pop-empty" role="status">
+          No {browseDef.shortLabel.toLowerCase()} types match &ldquo;
+          {query}&rdquo;.
+        </div>
+      )}
+    </div>
+    </div>
+    <div className="lens-pop-foot">
+      <span className="lens-pop-foot-text">
+        {allSelected
+          ? `All ${browseDef.shortLabel} selected. Choose a group or type to narrow.`
+          : selectedTypeCount > 0
+            ? `${selectedTypeCount} type${selectedTypeCount === 1 ? '' : 's'} selected`
+            : 'Tick types to add them to your selection'}
+      </span>
+      <button
+        type="button"
+        className="chip-btn lens-prompt-btn"
+        data-primary="true"
+        onClick={closePopover}
+      >
+        Done
+      </button>
+    </div>
+    </>
+  ) : null;
+
+  const typeTrigger = (
+    <button
+      ref={triggerRef}
+      type="button"
+      className="lens-type-trigger"
+      aria-label={`Choose ${browseDef.shortLabel} types: ${subtypeSummary === 'All' ? 'All types' : subtypeSummary}`}
+      title={`Choose ${browseDef.shortLabel} types: ${subtypeSummary}`}
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      onClick={asSheet ? (event) => {
+        setKeyboardOpen(event.detail === 0);
+        setOpen(true);
+      } : undefined}
+    >
+      <strong>{subtypeSummary === 'All' ? 'All types' : subtypeSummary}</strong>
+      <ChevronDown size={12} aria-hidden="true" />
+    </button>
+  );
+
   return (
-    <div ref={rootRef} className="lens-picker" data-variant={variant}>
+    <div className="lens-picker" data-variant={variant}>
       <div className="lens-domain-controls">
       <div
         ref={domainRowRef}
@@ -315,21 +423,13 @@ export const LensPicker: React.FC<LensPickerProps> = ({
                 )}
                 <span>{dom.shortLabel}</span>
               </button>
-              {browsing && (
-                <button
-                  ref={triggerRef}
-                  type="button"
-                  className="lens-type-trigger"
-                  aria-label={`Choose ${browseDef.shortLabel} types: ${subtypeSummary === 'All' ? 'All types' : subtypeSummary}`}
-                  aria-expanded={open}
-                  aria-haspopup="dialog"
-                  title={`Choose ${browseDef.shortLabel} types: ${subtypeSummary}`}
-                  onClick={() => (open ? closePopover() : setOpen(true))}
-                >
-                  <strong>{subtypeSummary === 'All' ? 'All types' : subtypeSummary}</strong>
-                  <ChevronDown size={12} aria-hidden="true" />
-                </button>
-              )}
+              {browsing && (asSheet ? typeTrigger : (
+                <AnchoredPopover open={open} onOpenChange={next => next ? setOpen(true) : closePopover()}
+                  label={`${browseDef.shortLabel} types`} initialFocus={searchInputRef}
+                  className="lens-types-popover" trigger={typeTrigger}>
+                  {panelContent}
+                </AnchoredPopover>
+              ))}
             </div>
           );
         })}
@@ -355,7 +455,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
               const label = getLensTokenLabel(tok);
               return (
                 <span key={tok} className="lens-pill">
-                  <span className="lens-pill-label">{label}</span>
+                  <span className="lens-pill-label" title={label}>{label}</span>
                   <button
                     type="button"
                     className="lens-pill-x"
@@ -400,146 +500,11 @@ export const LensPicker: React.FC<LensPickerProps> = ({
         </div>
       )}
 
-      {open &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <>
-            {asSheet && (
-              <div className="lens-sheet-backdrop" onClick={closePopover} />
-            )}
-            <div
-              ref={popoverRef}
-              className="lens-types-popover"
-              data-sheet={asSheet || undefined}
-              style={popStyle}
-              role="dialog"
-              aria-label={`${browseDef.shortLabel} types`}
-            >
-              <div className="lens-pop-head">
-                <span className="lens-pop-title">{browseDef.shortLabel} types</span>
-                <button
-                  type="button"
-                  className="lens-icon-btn"
-                  aria-label="Close"
-                  onClick={closePopover}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              <div
-                className="lens-pop-quick"
-                role="group"
-                aria-label={`${browseDef.shortLabel} quick type filters`}
-              >
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isDomainFullySelected(lens, browse)}
-                  className="lens-pop-quick-item"
-                  data-active={isDomainFullySelected(lens, browse) || undefined}
-                  onClick={() => onChangeLens(toggleDomain(lens, browse))}
-                >
-                  <span className="lens-check" aria-hidden="true">
-                    {isDomainFullySelected(lens, browse) && <Check size={11} strokeWidth={3} />}
-                  </span>
-                  <span>All {browseDef.shortLabel}</span>
-                  {domainCount !== null && (
-                    <span className="lens-count tabular">{domainCount}</span>
-                  )}
-                </button>
-                {multiGroup && browseDef.groups.map((grp) => {
-                  const explicit = isGroupExplicit(lens, grp.path);
-                  const count = sumCodes(grp.codes, liveCodeCounts);
-                  return (
-                    <button
-                      key={grp.path}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={explicit}
-                      className="lens-pop-quick-item"
-                      data-active={explicit || undefined}
-                      onClick={() => onChangeLens(toggleGroup(lens, grp.path))}
-                    >
-                      <span className="lens-check" aria-hidden="true">
-                        {explicit && <Check size={11} strokeWidth={3} />}
-                      </span>
-                      <span>{grp.shortLabel}</span>
-                      {count !== null && (
-                        <span className="lens-count tabular">{count}</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="lens-pop-search-row">
-                <Search size={13} className="lens-pop-search-icon" />
-                <input
-                  ref={searchInputRef}
-                  type="search"
-                  className="search-box lens-pop-search-input"
-                  placeholder={`Search ${browseDef.shortLabel.toLowerCase()} types…`}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-              {typesNote && <div className="lens-pop-note">{typesNote}</div>}
-              <div className="lens-pop-body">
-                {typeRows.map(({ grp, types }) => (
-                  <div key={grp.path} className="lens-pop-section">
-                    <div className="lens-pop-heading">{grp.label}</div>
-                    {types.map(({ def, count }) => {
-                      const state = getTypeSelectionState(lens, def.path);
-                      return (
-                        <button
-                          key={def.code}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={state !== 'none'}
-                          className="lens-type-row"
-                          data-state={state}
-                          data-empty={count === 0 || undefined}
-                          onClick={() => onChangeLens(toggleType(lens, def.path))}
-                        >
-                          <span className="lens-check" aria-hidden="true">
-                            {state !== 'none' && <Check size={11} strokeWidth={3} />}
-                          </span>
-                          <span className="lens-type-label">{def.label}</span>
-                          {count !== null && (
-                            <span className="lens-count tabular">{count}</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-                {typeRows.length === 0 && (
-                  <div className="lens-pop-empty">
-                    No {browseDef.shortLabel.toLowerCase()} types match &ldquo;
-                    {query}&rdquo;.
-                  </div>
-                )}
-              </div>
-              <div className="lens-pop-foot">
-                <span className="lens-pop-foot-text">
-                  {isDomainFullySelected(lens, browse)
-                    ? `All ${browseDef.shortLabel} is selected. Tap a type to narrow.`
-                    : selectedTypeCount > 0
-                      ? `${selectedTypeCount} type${selectedTypeCount === 1 ? '' : 's'} selected`
-                      : 'Tick types to add them to your selection'}
-                </span>
-                <button
-                  type="button"
-                  className="chip-btn lens-prompt-btn"
-                  data-primary="true"
-                  onClick={closePopover}
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </>,
-          document.body,
-        )}
+      {asSheet && <Modal open={open} onClose={closePopover} label={`${browseDef.shortLabel} types`}
+        initialFocus={keyboardOpen ? searchInputRef : closeButtonRef} finalFocus={triggerRef}
+        className="lens-types-popover lens-types-sheet">
+        {panelContent}
+      </Modal>}
     </div>
   );
 };
