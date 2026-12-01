@@ -1,9 +1,9 @@
 import { Button, SegmentedControl } from './ui/Controls';
+import { AnchoredPopover } from './ui/Overlays';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -233,35 +233,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const [hoverMin, setHoverMin] = useState<number | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerLeft, setPickerLeft] = useState<number>(0);
   const [hostWidth, setHostWidth] = useState<number>(960);
 
   const plotWrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const pickerWrapRef = useRef<HTMLDivElement>(null);
   const pickerInputRef = useRef<HTMLInputElement>(null);
+  const presetRef = useRef<HTMLSelectElement>(null);
+  const focusPresetAfterAdd = useRef(false);
   const hasSelectedSites = compareIds.some((id) => sites.some((site) => site.id === id));
 
-  const computePickerLeft = useCallback(() => {
-    const wrap = pickerWrapRef.current;
-    if (!wrap || typeof window === 'undefined') return 0;
-    const rect = wrap.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const popW = Math.min(310, Math.max(200, vw - 24));
-    const minLeft = 12 - rect.left;
-    const maxLeft = vw - 12 - popW - rect.left;
-    return Math.round(Math.max(minLeft, Math.min(0, maxLeft)));
-  }, []);
-
-  // Clamp Add Campus popover within horizontal viewport bounds on compact phones
-  useLayoutEffect(() => {
-    if (!pickerOpen) return;
-    const syncPosition = () => setPickerLeft(computePickerLeft());
-    syncPosition();
-    pickerInputRef.current?.focus({ preventScroll: true });
-    window.addEventListener('resize', syncPosition);
-    return () => window.removeEventListener('resize', syncPosition);
-  }, [pickerOpen, hostWidth, compareIds.length, computePickerLeft]);
+  // The Add trigger disappears at capacity; keep keyboard focus in the workspace.
+  useEffect(() => {
+    if (focusPresetAfterAdd.current && compareIds.length === MAX_COMPARE_SITES) {
+      focusPresetAfterAdd.current = false;
+      presetRef.current?.focus({ preventScroll: true });
+    }
+  }, [compareIds.length]);
 
   // Observe plot container width for responsive multi-device SVG layout
   useEffect(() => {
@@ -281,30 +268,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
     ro.observe(el);
     return () => ro.disconnect();
   }, [hasSelectedSites, compareMode]);
-
-  // Close Add Campus popover on outside pointerdown or Escape key
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onPointerDown = (ev: PointerEvent) => {
-      if (
-        pickerWrapRef.current &&
-        !pickerWrapRef.current.contains(ev.target as Node)
-      ) {
-        setPickerOpen(false);
-      }
-    };
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setPickerOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [pickerOpen]);
 
   const comparedEntries = useMemo(() => {
     const byId = new Map(sites.map((s) => [s.id, s]));
@@ -454,7 +417,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const svgW = Math.max(320, Math.round(hostWidth));
   const isCompact = svgW < 620;
-  const svgH = isCompact ? 290 : 380;
+  const svgH = isCompact ? 290 : 300;
   const pad = isCompact
     ? { top: 20, right: 20, bottom: 38, left: 48 }
     : { top: 24, right: 152, bottom: 44, left: 62 };
@@ -624,13 +587,14 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 Compare places
               </h2>
               <p className="card-subtitle">
-                Curves: 2–4 places · Maps: 2 places
+                {compareMode === 'maps' ? 'Two places at the same walking budget' : 'Curves: 2–4 places · Maps: 2 places'}
               </p>
             </div>
 
             <label className="compare-preset-control">
               <span>Preset</span>
               <select
+                ref={presetRef}
                 className="select-input"
                 value={activePresetValue}
                 onChange={(event) => {
@@ -639,7 +603,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 }}
                 aria-label="Replace comparison selection with a preset"
               >
-                <option value="">Choose preset…</option>
+                <option value="">Preset…</option>
                 {availablePresets.map((preset) => (
                   <option key={preset.label} value={preset.validIds.join(',')}>
                     {preset.label}
@@ -650,38 +614,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
 
           {/* Active School Chips + Add School Picker + Origin & Refine Lens Controls */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 12,
-              paddingTop: 4,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+          <div className="compare-control-row">
+            <div className="compare-selection">
               {selectedSeries.map((s) => (
                 <div
                   key={s.site.id}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    padding: '5px 10px',
-                    borderRadius: 999,
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--border)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                  }}
+                  className="compare-selection-chip"
                 >
                   <span
                     className="viz-line-key"
@@ -695,16 +633,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           compareIds.filter((id) => id !== s.site.id),
                         )
                       }
-                      style={{
-                        appearance: 'none',
-                        border: 0,
-                        background: 'transparent',
-                        color: 'var(--muted)',
-                        cursor: 'pointer',
-                        padding: 2,
-                        display: 'inline-flex',
-                        borderRadius: 4,
-                      }}
+                      className="compare-remove-site"
                       aria-label={`Remove ${s.site.short_name}`}
                     >
                       <X size={13} />
@@ -724,42 +653,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 </Button>
               ))}
               {compareIds.length < MAX_COMPARE_SITES && (
-                <div ref={pickerWrapRef} style={{ position: 'relative' }}>
-                  <Button
-                    type="button"
-
-                    aria-expanded={pickerOpen}
-                    onClick={() => {
-                      if (!pickerOpen) {
-                        setPickerLeft(computePickerLeft());
-                      }
-                      setPickerOpen((o) => !o);
-                    }}
-                  >
+                <AnchoredPopover open={pickerOpen} onOpenChange={setPickerOpen}
+                  label="Add place to compare" initialFocus={pickerInputRef} className="add-campus-popover"
+                  trigger={<Button type="button" className="compare-add-place"
+                    aria-label={`Add place (${compareIds.length}/${MAX_COMPARE_SITES})`}>
                     <Plus size={13} />
-                    <span>Add place ({compareIds.length}/{MAX_COMPARE_SITES})</span>
-                  </Button>
-
-                  {pickerOpen && (
-                    <div
-                      className="add-campus-popover"
-                      style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 6px)',
-                        left: pickerLeft,
-                        zIndex: 120,
-                        width: 'min(310px, calc(100vw - 24px))',
-                        maxWidth: 'calc(100vw - 24px)',
-                        background: 'var(--surface-1)',
-                        border: '1px solid var(--border-strong)',
-                        borderRadius: 10,
-                        boxShadow: 'var(--shadow-lg)',
-                        padding: 8,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                      }}
-                    >
+                    <span>Add<span className="compare-add-place-word"> place</span><span className="compare-add-place-count"> ({compareIds.length}/{MAX_COMPARE_SITES})</span></span>
+                  </Button>}>
                       <input
                         ref={pickerInputRef}
                         type="search"
@@ -769,15 +669,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         value={pickerQuery}
                         onChange={(e) => setPickerQuery(e.target.value)}
                       />
-                      <div
-                        style={{
-                          maxHeight: 240,
-                          overflowY: 'auto',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 2,
-                        }}
-                      >
+                      <div className="compare-add-results">
                         {availableToAdd.map(({ site: s, ctx, lensCount }) => {
                           const contextLine =
                             ctx.tags.length > 0
@@ -790,27 +682,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
                               key={s.id}
                               type="button"
                               onClick={() => {
-                                onSetCompareIds(
-                                  [...compareIds, s.id],
-                                );
+                                focusPresetAfterAdd.current = compareIds.length === MAX_COMPARE_SITES - 1;
+                                onSetCompareIds([...compareIds, s.id]);
                                 setPickerOpen(false);
                                 setPickerQuery('');
                               }}
-                              style={{
-                                appearance: 'none',
-                                border: 0,
-                                background: 'transparent',
-                                textAlign: 'left',
-                                padding: '7px 8px',
-                                borderRadius: 6,
-                                cursor: 'pointer',
-                                color: 'var(--text)',
-                                fontSize: 12,
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 8,
-                              }}
+                              className="compare-add-option"
                             >
                               <span style={{ minWidth: 0, flex: 1 }}>
                                 <span style={{ display: 'block' }}>
@@ -843,24 +720,14 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             </button>
                           );
                         })}
+                        {availableToAdd.length === 0 && <p className="hint-text" role="status">No matching places.</p>}
                       </div>
-                    </div>
-                  )}
-                </div>
+                </AnchoredPopover>
               )}
             </div>
 
             {/* Workspace + Origin Mode */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 8,
-                minWidth: 0,
-                maxWidth: '100%',
-              }}
-            >
+            <div className="compare-mode-controls">
               <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
                 options={[
                   { value: 'curves', label: <><LineChart size={13} /> Curves</> },
@@ -914,7 +781,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   </div>
                   <div className="compare-spatial-legend" aria-label="Spatial map legend">
                     <span title="Reachable walking network: inner/core and outer reach"><i className="compare-legend-line compare-legend-line-network" />Network</span>
-                    <span title="Reachable places: meals/restaurants and other selected-category places"><i className="compare-legend-dot compare-legend-dot-poi" />Places</span>
+                    <span title="Reachable meals and restaurants"><i className="compare-legend-dot compare-legend-dot-meal" />Meals</span>
+                    <span title="Other reachable places in the selected lens"><i className="compare-legend-dot compare-legend-dot-other" />Other places</span>
                     <span title="Selected origin and site footprint"><i className="compare-legend-line compare-legend-line-origin" />Origin</span>
                   </div>
                 </div>
@@ -944,15 +812,9 @@ export const CompareView: React.FC<CompareViewProps> = ({
         ) : (
           <>
         {/* Cumulative Reachability Curve (0–25 min) */}
-        <section className="surface-card">
+        <section className="surface-card compare-curve-panel">
           <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 12,
-            }}
+            className="compare-curve-heading"
           >
             <div>
               <h3 className="card-title">
@@ -966,14 +828,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
               </p>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
+            <div className="compare-curve-controls">
               {loadingCurves && (
                 <span
                   role="status"
@@ -1038,7 +893,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
 
           {selectedSeries.some((s) => s.status === 'ready' && !coversCompareMinute(s.site.valid_until_min, 25)) && (
-            <p className="card-subtitle">Curves stop at each site's coverage limit. Values outside coverage are unavailable.</p>
+            <p className="card-subtitle compare-coverage-note">Curves stop at each site's coverage limit. Values outside coverage are unavailable.</p>
           )}
           <div
             ref={plotWrapRef}
@@ -1341,8 +1196,51 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
         </section>
 
-        {/* Side-by-Side Comparison Cards */}
-        <div className="compare-cards-grid">
+        <section className="surface-card compare-milestones-panel" aria-labelledby="compare-milestones-heading">
+          <div className="compare-milestones-heading">
+            <h3 id="compare-milestones-heading" className="card-title">Exact walk-time counts</h3>
+            <p className="card-subtitle">{lensDesc.shortLabel} · {originMode === 'border' ? 'Boundary' : 'Main point'}</p>
+          </div>
+          <div className="compare-milestones-scroll">
+            <table className="compare-milestones-table">
+              <caption className="compare-visually-hidden">Reachable {lensDesc.shortLabel} from each {originMode === 'border' ? 'boundary' : 'main point'} at five walking durations. A dash indicates unavailable data.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Place</th>
+                  {MILESTONES.map(m => <th key={m} scope="col">{m}m</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {selectedSeries.map(s => (
+                  <tr key={s.site.id}>
+                    <th scope="row">
+                      <span className="compare-milestone-name">
+                        <span className="compare-site-dot" style={{ background: s.color }} aria-hidden="true" />
+                        <span title={s.site.name}>{s.site.short_name}</span>
+                      </span>
+                    </th>
+                    {MILESTONES.map(m => {
+                      const val = s.curve[m];
+                      const isBest = val !== undefined && val > 0 && val === bestAtMilestone[m];
+                      const unavailable = s.status === 'loading' ? 'Loading' : s.status === 'ready' ? 'Outside coverage' : 'Data unavailable';
+                      return (
+                        <td key={m} className="ms-val" data-best={isBest}
+                          title={val === undefined ? unavailable : isBest ? 'Highest covered count' : undefined}
+                          aria-label={val === undefined ? unavailable : undefined}>
+                          {val?.toLocaleString() ?? '—'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="card-subtitle compare-milestones-note">Underlined values are highest when every place has data. — Unavailable.</p>
+        </section>
+
+        {/* Site context and structural metrics */}
+        <div className="compare-cards-grid" data-count={selectedSeries.length}>
           {selectedSeries.map((s) => {
             const site = s.site;
             const ctx = getSiteCollectionContext(site.id, site, collections);
@@ -1430,24 +1328,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 5m / 10m / 15m / 20m / 25m Milestone Strip */}
-                  <div
-                    className="milestone-strip"
-                  >
-                    {MILESTONES.map((m) => {
-                      const val = s.curve[m];
-                      const isBest = val !== undefined && val > 0 && val === bestAtMilestone[m];
-                      return (
-                        <div key={m}>
-                          <div className="ms-lbl">{m}m</div>
-                          <div className="ms-val" data-best={isBest} title={val === undefined ? (s.status === 'loading' ? 'Loading' : s.status === 'ready' ? 'Outside coverage' : 'Data unavailable') : undefined}>
-                            {val?.toLocaleString() ?? '—'}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
                   {/* Structural Metrics */}
                   <div className="metric-kv-list tabular">
                     {colProfile.per1k && (
@@ -1480,7 +1360,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     </div>
                     <div className="metric-kv-row">
                       <span style={{ color: 'var(--muted)' }}>
-                        Unreachable within 810 m
+                        Unreachable food within 810 m
                       </span>
                       <strong style={{ color: 'var(--text)' }}>
                         {coversCompareMinute(site.valid_until_min, 10) ? `${barrierLost.toLocaleString()} places` : '—'}

@@ -1,3 +1,4 @@
+import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import { Button } from './ui/Controls';
 import { formatQueryResult } from '../utils/metricEngine';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -194,11 +195,10 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
     setMapZoom(map.getZoom());
     map.on('zoomend', () => setMapZoom(map.getZoom()));
 
-    const ro = new ResizeObserver(() => map.invalidateSize({ pan: true, animate: false }));
-    ro.observe(el);
+    const stopObserving = observeSettledWorkspaceSize([el], () => map.invalidateSize({ pan: true, animate: false }));
 
     return () => {
-      ro.disconnect();
+      stopObserving();
       map.stop();
       saveCamera(map, prevCollectionRef.current, lastSelectionRef.current);
       // Detach paths while the renderer is still alive.

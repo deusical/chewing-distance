@@ -80,3 +80,17 @@ function WorkspaceExample() {
   </div>;
 }
 export const ResizableWorkspace: Story = { render: () => <WorkspaceExample /> };
+
+
+function StackedWorkspaceExample() {
+  const [height, setHeight] = useState(150);
+  const ref = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  return <div ref={ref} style={{ height: 320, display: 'flex', flexDirection: 'column', background: 'var(--surface-1)', border: '1px solid var(--border)', overflow: 'hidden' }}>
+    <div ref={pane} style={{ height, flexShrink: 0, overflow: 'auto', padding: 12 }} id="example-upper-pane">Walking controls</div>
+    <WorkspaceSplitHandle container={ref} orientation="horizontal" unit="pixels" value={height} resizePane={pane}
+      min={64} max={240} reset={150} step={24} label="Resize controls and results" controls="example-upper-pane" onChange={setHeight} />
+    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 12 }}>Destination results</div>
+  </div>;
+}
+export const ResizableStackedWorkspace: Story = { render: () => <StackedWorkspaceExample /> };
