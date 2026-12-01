@@ -1,6 +1,7 @@
 import { Button, Field, Select } from './ui/Controls';
 import { AnchoredPopover } from './ui/Overlays';
 import { WorkspaceSplitHandle } from './WorkspaceControls';
+import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import React, {
   useCallback,
   useEffect,
@@ -206,10 +207,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       setSidebarSize(previous => previous.height === next.height && previous.controls === next.controls ? previous : next);
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(sidebar);
-    observer.observe(controls);
-    return () => observer.disconnect();
+    return observeSettledWorkspaceSize([sidebar, controls], measure);
   }, []);
   // Reserve the shared divider, search header and one scrollable result row.
   const resultsReserve = 110;
@@ -383,15 +381,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     // Any explicit camera movement (including a selected venue pan) ends
     // responsive auto-framing. Programmatic fits re-arm it after completion.
     map.on('movestart zoomstart', () => { resizeFitRef.current = null; });
-    const ro = new ResizeObserver(() => {
+    const stopObserving = observeSettledWorkspaceSize([el], () => {
       if (el.clientWidth < 100 || el.clientHeight < 100) return;
       map.invalidateSize({ pan: true, animate: false });
       (pendingInitialFitRef.current ?? resizeFitRef.current)?.();
     });
-    ro.observe(el);
 
     return () => {
-      ro.disconnect();
+      stopObserving();
       // Remove vector paths before Leaflet tears down the shared renderer.
       Object.values({ context, network, origin, poi, route }).forEach((layer) => layer.clearLayers());
       map.remove();
@@ -1462,7 +1459,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
         <WorkspaceSplitHandle container={sidebarRef} value={sidebarSize.controls}
           label="Resize walking controls and destination list" controls="explorer-sidebar-controls"
-          orientation="horizontal" unit="pixels" min={minControlsHeight} max={maxControlsHeight}
+          orientation="horizontal" unit="pixels" resizePane={sidebarControlsRef} min={minControlsHeight} max={maxControlsHeight}
           step={24} onChange={setPreferredControlsHeight} onReset={() => setPreferredControlsHeight(null)} />
 
         {/* Venue Directory Header */}
@@ -1562,6 +1559,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       <WorkspaceSplitHandle container={workspaceRef} value={sidebarWidth}
         label="Resize destination list and map" controls="explorer-sidebar" unit="pixels" min={375} max={maxSidebarWidth}
         reset={defaultSidebarWidth} step={25}
+        onDragStart={() => { resizeFitRef.current = null; }}
         onChange={width => {
           resizeFitRef.current = null;
           setPreferredSidebarWidth(width === defaultSidebarWidth ? null : width);
