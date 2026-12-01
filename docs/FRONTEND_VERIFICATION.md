@@ -80,3 +80,14 @@ Use axe checks for objective accessibility violations, but also inspect keyboard
 navigation, focus visibility and restoration, contrast and touch ergonomics.
 Automated testing is not a substitute for usability judgment or physical-device
 testing. Prefer the existing Playwright interface; CLI experiments are optional.
+
+### Layout change acceptance
+
+For changes to pane boundaries or compact controls, inspect live screenshots after
+each material visual revision, not only the final build. Exercise the visible
+resize grip in both directions from the untouched default, after resizing, and
+after reset. Verify its center is on the actual pane seam and the content remains
+scrollable. For popovers, compare closed and open layouts, keyboard focus and
+Escape restoration. Check light and dark themes, default and widened desktop
+panes, narrow portrait and short landscape. Before reporting a preview ready,
+verify these interactions at the exact development URL used by the reviewer.

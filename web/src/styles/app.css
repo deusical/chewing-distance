@@ -263,13 +263,16 @@ input:focus-visible,
 }
 
 .sb-controls {
-  padding: 12px 15px;
-  border-bottom: 1px solid var(--border);
+  --explorer-controls-auto-cap: 64%;
+  padding: 10px 15px 2px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
-  max-height: 64%;
+  flex-shrink: 0;
+  min-height: 0;
+  height: var(--explorer-controls-height, auto);
+  max-height: min(var(--explorer-controls-height, var(--explorer-controls-auto-cap)), max(0px, calc(100% - var(--explorer-results-reserve, 110px))));
 }
 
 .campus-picker-card {
@@ -354,6 +357,8 @@ input:focus-visible,
 
 .range-slider {
   flex: 1;
+  min-width: 0;
+  margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -515,7 +520,7 @@ input:focus-visible,
 
 /* Directory List */
 .dir-header {
-  padding: 8px 15px;
+  padding: 5px 15px 7px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -1419,26 +1424,13 @@ html[data-theme='light'] .leaflet-control-attribution {
     border-top: 1px solid var(--border);
   }
 
-  .sb-controls,
-  .sb-controls[data-filters-open='false'] {
-    max-height: none;
-    overflow: visible;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    gap: 6px;
-  }
-
-  .sb-controls[data-filters-open='true'] {
-    max-height: 74%;
-    overflow-y: auto;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    gap: 8px;
-  }
-
-  .explorer-grid[data-mobile-pane='list'] .sb-controls[data-filters-open='true'] {
-    max-height: none;
-    overflow: visible;
+  /* Keep a usable directory when any control expands (including List mode).
+     The controls themselves scroll, rather than pushing the results out of view. */
+  .sb-controls {
+    --explorer-controls-auto-cap: 74%;
+    padding: 6px 10px 2px;
+    gap: 5px;
+    overscroll-behavior-y: contain;
   }
 
   .campus-picker-card {
@@ -1457,7 +1449,8 @@ html[data-theme='light'] .leaflet-control-attribution {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 10px;
+    min-height: 32px;
+    padding: 5px 10px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -1482,8 +1475,7 @@ html[data-theme='light'] .leaflet-control-attribution {
   .collapsible-filters[data-open='true'] {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-bottom: 12px;
+    gap: 6px;
   }
 
   .kpi-hero-num {
@@ -1553,12 +1545,15 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .map-legend-card[data-open='true'] {
-    bottom: 58px;
+    bottom: 62px;
     right: 10px;
     z-index: 1050;
-    max-height: calc(100% - 68px);
+    padding: 6px 9px;
+    gap: 4px;
+    max-height: max(24px, calc(100% - 116px));
     overflow-y: auto;
-    max-width: min(260px, calc(100vw - 20px));
+    max-width: min(260px, calc(100% - 20px));
+    overscroll-behavior: contain;
   }
 
 }
@@ -1777,7 +1772,7 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .sb-controls[data-filters-open='false'] {
-    padding: 5px 10px;
+    padding: 5px 10px 2px;
     gap: 4px;
   }
 
@@ -2493,44 +2488,19 @@ html[data-theme='light'] .leaflet-control-attribution {
   color: var(--muted);
 }
 
-.secondary-drawer-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-
-.secondary-drawer-toggle {
-  appearance: none;
-  width: 100%;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  transition: border-color 120ms, color 120ms;
-}
-
-.secondary-drawer-toggle:hover,
-.secondary-drawer-toggle[data-open='true'],
-.secondary-drawer-toggle[data-has-active='true'] {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.secondary-drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding-top: 2px;
+/* Advanced filters share the anchored overlay; opening never changes pane height. */
+.explorer-more-filters { flex: 0 0 auto; min-height: 28px; }
+.explorer-more-filters[aria-expanded='true'] { border-color: var(--accent); color: var(--text); }
+.explorer-more-filters:focus-visible { outline-offset: -2px; }
+.explorer-advanced-popover { width: 320px; padding: 8px; }
+.explorer-advanced-fields { display: grid; gap: 6px; }
+.explorer-advanced-fields .query-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: center; }
+.explorer-advanced-fields .select-input { min-width: 0; min-height: 32px; }
+.secondary-filter-check { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.secondary-filter-check input { flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+@media (max-width: 960px) {
+  .explorer-more-filters, .secondary-filter-check { min-height: 36px; }
+  .explorer-advanced-fields .select-input { min-height: 36px; }
 }
 
 @media (max-width: 680px) {
@@ -2547,7 +2517,7 @@ html[data-theme='light'] .leaflet-control-attribution {
 }
 
 /* Phone Landscape Optimization (e.g. 844x390, 740x360) */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
   .explorer-grid,
   .explorer-grid[data-mobile-pane='split'] {
     grid-template-columns: 1fr 1fr;
@@ -2574,11 +2544,15 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .explorer-grid[data-mobile-pane='split'] .sb-controls {
-    max-height: 55%;
-    overflow-y: auto;
-    padding: 6px 10px;
-    gap: 5px;
+    padding: 4px 8px 2px;
+    gap: 3px;
   }
+
+  .explorer-grid .map-hint-pill { display: none; }
+  .explorer-grid .map-top-bar { justify-content: flex-end; }
+  .explorer-grid[data-mobile-pane='split'] .poi-directory { padding: 3px 8px 8px; gap: 3px; }
+  .explorer-grid[data-mobile-pane='split'] .poi-item:not([data-selected='true']) { padding: 4px 8px; }
+  .explorer-grid[data-mobile-pane='split'] .poi-item:not([data-selected='true']) .src-row { display: none; }
 
   .explorer-grid[data-mobile-pane='map'] {
     grid-template-columns: 1fr;
@@ -2651,7 +2625,27 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .lens-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .explorer-sidebar .lens-pill { flex-shrink: 0; }
 @media (max-width: 960px) {
-  .explorer-sidebar .kpi-banner { min-height: 66px; padding: 5px 9px 10px; }
+  .explorer-sidebar .kpi-banner { min-height: 0; padding: 3px 8px 9px; gap: 3px; }
+  .explorer-sidebar .kpi-meta-col { line-height: 1.2; }
+  .explorer-sidebar .campus-picker-card { gap: 2px 6px; padding: 4px 7px; }
+  .explorer-sidebar .campus-picker-actions { gap: 4px; }
+  .explorer-sidebar .campus-picker-actions .ui-button { min-height: 34px; padding: 4px 7px; }
+  .explorer-sidebar .campus-picker-actions .ui-button svg { display: none; }
+  .explorer-sidebar .campus-sub { min-height: 15px; }
+  /* Both place actions occupy the same height as the two-line title/context.
+     Keep the full text in the DOM; long context can wrap rather than widening the card. */
+  .explorer-sidebar .campus-picker-actions { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .explorer-sidebar .campus-sub { grid-area: 2 / 1 / 3 / 2; flex-wrap: wrap; gap: 2px 5px; }
+  .explorer-sidebar .context-col-badge { max-width: 100%; }
+  .explorer-sidebar .campus-metadata { white-space: normal; font-size: 10.5px; line-height: 1.15; overflow-wrap: anywhere; }
+  .explorer-sidebar .filter-drawer-toggle { position: sticky; z-index: 2; }
+  .explorer-sidebar .filter-drawer-toggle[data-open='false'] { bottom: 0; }
+  .explorer-sidebar .filter-drawer-toggle[data-open='true'] { top: 0; }
+  .explorer-sidebar .sb-controls[data-filters-open='false'] { scroll-padding-bottom: 36px; }
+  .explorer-sidebar .sb-controls[data-filters-open='true'] { scroll-padding-top: 36px; }
+  .explorer-sidebar .collapsible-filters .ctrl-block { gap: 4px; }
+  .explorer-sidebar .collapsible-filters .lunch-panel { padding: 6px 8px; gap: 5px; }
+  .explorer-grid .legend-toggle-btn { min-height: 32px; padding: 4px 9px; }
   .explorer-sidebar .kpi-hero-num { font-size: 23px; }
   .explorer-sidebar .seg-bar-thin { left: 9px; right: 9px; bottom: 4px; }
 }
@@ -2669,4 +2663,67 @@ html[data-theme='light'] .leaflet-control-attribution {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Explorer: preserve dense rows while giving each route action native focus. */
+.explorer-grid .poi-item { display: block; min-width: 0; }
+.explorer-grid .poi-item-select {
+  appearance: none; border: 0; background: none; color: inherit; font: inherit;
+  display: flex; width: 100%; align-items: flex-start; justify-content: space-between;
+  gap: 10px; padding: 0; text-align: left; cursor: pointer;
+}
+.explorer-grid .poi-item-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.explorer-grid .poi-subline,
+.explorer-grid .poi-mins,
+.explorer-grid .poi-meters { display: block; }
+.explorer-grid .poi-item[data-selected='true'] .poi-title-line { flex-wrap: wrap; }
+.explorer-grid .poi-item[data-selected='true'] .poi-title,
+.explorer-grid .poi-item[data-selected='true'] .poi-subline { white-space: normal; overflow-wrap: anywhere; }
+.explorer-grid .poi-selected-actions a { text-decoration: none; }
+.explorer-grid .origin-note p { margin: 4px 0 0; }
+.explorer-map-actions { display: flex; gap: 6px; align-items: center; pointer-events: auto; flex-shrink: 0; }
+.explorer-fit-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 32px; padding: 5px 9px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text); border-radius: 7px;
+  font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.explorer-fit-btn:disabled { opacity: .5; cursor: default; }
+.explorer-map-context { display: none; }
+@media (max-width: 960px) {
+  .explorer-grid[data-mobile-pane='map'] .explorer-map-context {
+    position: absolute; bottom: 24px; left: 10px; z-index: 1049;
+    display: flex; flex-direction: column; gap: 5px;
+    max-width: calc(100% - 110px); width: max-content;
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    background: var(--surface-1); box-shadow: var(--shadow-sm);
+  }
+  .explorer-map-context strong, .explorer-map-context span { display: block; overflow-wrap: anywhere; }
+  .explorer-map-context strong { font-size: 12px; color: var(--text); }
+  .explorer-map-context span { font-size: 11px; color: var(--text-secondary); }
+  .explorer-context-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+}
+@media (max-width: 680px) {
+  .explorer-fit-btn { min-height: 38px; min-width: 38px; padding: 6px; }
+  .explorer-fit-btn span { display: none; }
+}
+
+/* Explorer shares the Rankings grip, but keeps its existing desktop breakpoint.
+   Put the hit target on the map side of the seam so the sidebar scrollbar stays usable. */
+.explorer-grid > .workspace-split-handle { display: none; }
+@media (min-width: 961px) {
+  .explorer-grid {
+    position: relative;
+    grid-template-columns: var(--explorer-sidebar-width, 425px) minmax(0, 1fr);
+  }
+  .explorer-grid > .explorer-sidebar { border-right: 0; min-width: 0; }
+  .explorer-grid > .workspace-split-handle {
+    display: grid;
+    left: var(--explorer-sidebar-width, 425px);
+    transform: none;
+    z-index: 1060;
+    --workspace-split-seam: 0%;
+  }
+  .explorer-grid .leaflet-left .leaflet-control { margin-left: 16px; }
 }

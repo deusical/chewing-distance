@@ -1,3 +1,4 @@
+import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeLogTicks,
@@ -101,8 +102,11 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
   onSelectSite,
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
 
   const [hostWidth, setHostWidth] = useState<number>(900);
+  const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const pinnedId = selectedSiteId;
 
@@ -134,22 +138,30 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
 
   useEffect(() => {
     const el = wrapperRef.current;
-    if (!el) return;
-    const syncWidth = () => {
+    const body = bodyRef.current;
+    const controls = controlsRef.current;
+    if (!el || !body || !controls) return;
+    const syncSize = () => {
       if (el.clientWidth > 0) {
         setHostWidth(el.clientWidth);
       }
+      // A desktop pane is height-constrained. On narrow layouts the natural
+      // chart height remains appropriate for the outer scroll view.
+      const gap = parseFloat(getComputedStyle(body).rowGap) || 0;
+      setAvailableHeight(window.matchMedia('(min-width: 1181px)').matches
+        ? Math.max(0, Math.floor(body.clientHeight - controls.offsetHeight - gap))
+        : null);
     };
-    syncWidth();
+    syncSize();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => syncWidth());
-    ro.observe(el);
-    return () => ro.disconnect();
+    return observeSettledWorkspaceSize([el, body, controls], syncSize);
   }, []);
 
   const svgW = Math.max(320, Math.round(hostWidth));
   const isNarrow = svgW < 560;
-  const svgH = isNarrow ? 310 : 400;
+  const preferredHeight = isNarrow ? 310 : 400;
+  // Keep axes readable; exceptionally short panes can still scroll.
+  const svgH = availableHeight === null ? preferredHeight : Math.max(240, Math.min(preferredHeight, availableHeight));
   const pad = useMemo(
     () => ({
       top: 22,
@@ -408,6 +420,7 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
   return (
     <div
       className="rankings-scatter-body"
+      ref={bodyRef}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && pinnedId) {
@@ -418,6 +431,7 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
       {/* Axis Selectors + Linear/Log Y-Scale Toggle + Validated 3-Slot Legend */}
       <div
         className="rankings-scatter-controls"
+        ref={controlsRef}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -551,7 +565,7 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
       </div>
 
       {/* Responsive 1:1 SVG Scatter Plot */}
-      <div ref={wrapperRef} style={{ position: 'relative', width: '100%' }}>
+      <div ref={wrapperRef} className="rankings-scatter-chart" style={{ position: 'relative', width: '100%' }}>
         <svg
           width={svgW}
           height={svgH}
