@@ -117,11 +117,16 @@ test('Explorer keyboard route actions and mobile map context retain the selected
   await row.getByRole('button', { name: 'Clear route' }).click();
   await expect(select).toBeFocused();
   await expect(select).toHaveAttribute('aria-pressed', 'false');
+  await select.click();
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await page.locator('.explorer-map-context').getByRole('button', { name: 'Clear route' }).click();
+  await expect(page.getByRole('button', { name: 'Fit walk: current walking area' })).toBeFocused();
+  await expect(page.locator('.explorer-map-context')).toContainText('Main point');
 });
 
 test('Fit walk restores current framing without changing the walking query', async ({ page }) => {
   await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
-  const fit = page.getByRole('button', { name: 'Fit current walking area' });
+  const fit = page.getByRole('button', { name: 'Fit walk: current walking area' });
   await expect(fit).toBeEnabled();
   const map = page.locator('.leaflet-host');
   const zoom = page.locator('.leaflet-control-zoom-out');
@@ -129,8 +134,9 @@ test('Fit walk restores current framing without changing the walking query', asy
   const initial = await tileZoom();
   await zoom.click();
   await expect.poll(tileZoom).not.toBe(initial);
-  await page.getByRole('button', { name: '5m', exact: true }).click();
   const manual = await tileZoom();
+  await page.getByRole('button', { name: '5m', exact: true }).click();
+  await expect.poll(tileZoom).toBe(manual);
   const before = page.url();
   const count = await page.locator('.kpi-hero-num').innerText();
   await fit.click();
@@ -154,4 +160,37 @@ test('Lunch Bell inputs stay with the primary budget rather than the advanced fi
   await expect(page.getByLabel('Total Break (min)')).toBeVisible();
   await lunch.click();
   await expect(page.getByLabel('Total Break (min)')).toHaveCount(0);
+});
+
+
+test('disconnected nearby destinations are shown as no route, not infinite walking time', async ({ page }) => {
+  await page.route('**/__fixture_data/sites/fixture_positive/graph.json*', async route => {
+    const response = await route.fetch();
+    const graph = await response.json();
+    const [lat, lon] = graph.center;
+    graph.nodes.push([lat + 0.0005, lon], [lat + 0.0005, lon + 0.0005]);
+    graph.edges.push([2, 3, 45, 45 / 1.35, []]);
+    await route.fulfill({ response, json: graph });
+  });
+  await page.route('**/__fixture_data/sites/fixture_positive/pois.food.json*', async route => {
+    const response = await route.fetch();
+    const shard = await response.json();
+    const [first] = shard.pois;
+    shard.pois.push({
+      ...first, id: 'isolated', name: 'Disconnected Cafe',
+      lat: first.lat + 0.0005, lon: first.lon - 0.00045,
+      e: 1, f: 0, sd: 0,
+    });
+    await route.fulfill({ response, json: shard });
+  });
+  await page.goto('/?view=map&site=fixture_positive&origin=point:main&mins=10&moat=1');
+  await expect(page.locator('.kpi-hero-num')).toHaveText('2');
+  await page.getByRole('button', { name: /1 traps/ }).click();
+  const row = page.locator('.poi-item').filter({ hasText: 'Disconnected Cafe' });
+  await expect(row.locator('.poi-mins')).toHaveText('No route');
+  await row.locator('.poi-item-select').click();
+  await expect(row.locator('.poi-item-select')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await expect(page.locator('.explorer-map-context')).toContainText('No route in available graph');
 });

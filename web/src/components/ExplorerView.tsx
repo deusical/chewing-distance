@@ -192,6 +192,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const pendingInitialFitRef = useRef<(() => void) | null>(null);
   const resizeFitRef = useRef<(() => void) | null>(null);
   const fitCurrentWalkRef = useRef<(() => void) | null>(null);
+  const fitButtonRef = useRef<HTMLButtonElement>(null);
   const activeSiteRef = useRef<IndexedSite | null>(null);
   activeSiteRef.current = dataReady ? site : null;
 
@@ -1509,6 +1510,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               type="button"
 
               data-active={dirTab === 'traps'}
+              aria-pressed={dirTab === 'traps'}
               onClick={() =>
                 setDirTab((t) => (t === 'reachable' ? 'traps' : 'reachable'))
               }
@@ -1587,7 +1589,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           </div>
 
           <div className="explorer-map-actions">
-            <button type="button" className="explorer-fit-btn" aria-label="Fit current walking area" title="Fit current walking area" disabled={!routingState} onClick={() => fitCurrentWalkRef.current?.()}>
+            <button ref={fitButtonRef} type="button" className="explorer-fit-btn" aria-label="Fit walk: current walking area" title="Fit current walking area" disabled={!routingState} onClick={() => fitCurrentWalkRef.current?.()}>
               <Focus size={15} /><span>Fit walk</span>
             </button>
             <div className="basemap-Dock" role="group" aria-label="Basemap style">
@@ -1644,7 +1646,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 setReveal({ id: selectedPoi.poi.id, focus: true });
                 setMobilePane('list');
               }}>Show in list</Button>
-              <Button onClick={clearRoute} aria-label="Clear route"><X size={13} /></Button>
+              <Button onClick={() => {
+                fitButtonRef.current?.focus({ preventScroll: true });
+                clearRoute();
+              }} aria-label="Clear route"><X size={13} /></Button>
             </div>}
           </div>
         )}
