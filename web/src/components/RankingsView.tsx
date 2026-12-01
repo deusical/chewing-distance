@@ -6,6 +6,7 @@ import { RequirementsPanel, CustomColumnsPanel } from './RequirementsPanel';
 import { buildAnalyticsCsv, downloadAnalyticsCsv, customMetricColumnLabel, evaluateRequirements, formatAnalyticalValue, requirementQuery, type Requirement, type CustomMetricColumn } from '../utils/analyticalWorkspace';
 import { measurementQuery, formatQueryValue, formatQueryResult, lowerIsBetter, type MetricQuery, type PrimaryMeasurement } from '../utils/metricEngine';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
+import { buildRankingRows, getRankingReferenceColumns, sortRankingRows, summarizeRankingRows } from '../utils/rankingsModel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -42,14 +43,11 @@ import {
   siteNounLabel,
 } from '../utils/collections';
 import {
-  computeBubbleRatio,
   formatBubbleRatio,
   formatMetricValue,
   getMetricValue,
   getUsMapMetricOptionsForContext,
   getScatterOptionsForContext,
-  getEatsPer1k,
-  getExactLensCountForSite,
   getLensDataStatus,
   needsArrivalMetrics,
   measurementLabel,
@@ -274,7 +272,6 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
     (rawSortCol.startsWith('custom:') && !customColumns.some(c => `custom:${c.id}` === rawSortCol))
       ? 'border_10m_broad'
       : rawSortCol;
-  const sortAsc = sortCol !== rawSortCol ? false : rawSortAsc;
 
   const lensDesc = useMemo(() => getLensDescriptor(lens), [lens]);
   const lensStatus = getLensDataStatus(lens, groupMetrics);
@@ -292,6 +289,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
     : horizon;
   const primaryQuery = useMemo(() => measurementQuery(lens, primaryHorizon), [lens, primaryHorizon]);
   const isTimeMeasure = lowerIsBetter(primaryQuery);
+  const sortAsc = sortCol !== rawSortCol ? isTimeMeasure : rawSortAsc;
   const evaluate = useCallback((site: SiteSummary, q: MetricQuery) => evaluateAccessibilityMetric(site, q, groupMetrics), [groupMetrics]);
   const primaryResult = useCallback((site: SiteSummary) => getPrimaryMeasurementResult(site, lens, primaryHorizon, groupMetrics), [lens, primaryHorizon, groupMetrics]);
   const setCollection = (next: CollectionId) => {
@@ -324,14 +322,13 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
       setLunchBell(false);
     }
     const q = measurementQuery(lens, next);
-    if (q.origin === 'point' && q.measure === 'count' && xMetric === 'point_10m_broad' && yMetric === 'border_10m_broad') {
+    if (next === 'point_10m' && xMetric === 'point_10m_broad' && yMetric === 'border_10m_broad') {
       setXMetric('boundary_10m');
-    } else if (q.origin === 'boundary' && q.measure === 'count' && xMetric === 'boundary_10m' && yMetric === 'border_10m_broad') {
+    } else if (next === 'border_10m' && primaryHorizon === 'point_10m' && xMetric === 'boundary_10m' && yMetric === 'border_10m_broad') {
       setXMetric('point_10m_broad');
     }
-    setSort('border_10m_broad', lowerIsBetter(q));
-    setMapMetric('border_10m_broad');
-    setYMetric('border_10m_broad');
+    // The primary series follows the query automatically. Independent choices stay independent.
+    if (sortCol === 'border_10m_broad') setSort('border_10m_broad', lowerIsBetter(q));
   };
 
   const setStateFilter = (next: string) => {
@@ -379,7 +376,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
       (!next.rank && rawSortCol === 'usnews_rank') ||
       (!next.per1k && rawSortCol === 'eats_per_1k')
     ) {
-      setSort('border_10m_broad', false);
+      setSort('border_10m_broad', lowerIsBetter(measurementQuery(lens, next.lunchBell && lunchBellRequested ? 'lunch_bell' : horizon)));
     }
     if (!next.lunchBell && lunchBellRequested) {
       setLunchBell(false);
@@ -526,124 +523,22 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
     setRowReveal(null);
   }, [activeSiteId, rowReveal, workspaceMode]);
 
-  const sortedSites = useMemo(() => {
-    const copy = [...filteredSites];
-    const dir = sortAsc ? 1 : -1;
+  const fullColumns = showAdvanced ?? false;
+  const referenceColumns = useMemo(() => getRankingReferenceColumns({
+    lens, lensLabel: lensDesc.fullLabel, horizon: primaryHorizon, primaryQuery,
+    groups: groupMetrics, sort: sortCol, expanded: fullColumns, customCount: customColumns.length,
+    rankLabel: profile.rank?.column, per1k: profile.per1k,
+    per1kLabel: isDefaultFoodLens && profile.enrollment
+      ? `10 min boundary / 1k ${profile.enrollment.noun}` : '10 min boundary / 1k',
+  }), [lens, lensDesc.fullLabel, primaryHorizon, primaryQuery, groupMetrics, sortCol, fullColumns, customColumns.length, profile, isDefaultFoodLens]);
+  const rankingRows = useMemo(() => buildRankingRows(filteredSites, primaryResults, customResults, referenceColumns),
+    [filteredSites, primaryResults, customResults, referenceColumns]);
+  const sortedRows = useMemo(() => sortRankingRows(rankingRows, sortCol, sortAsc, primaryQuery, customColumns),
+    [rankingRows, sortCol, sortAsc, primaryQuery, customColumns]);
+  const sortedSites = useMemo(() => sortedRows.map(row => row.site), [sortedRows]);
 
-    copy.sort((a, b) => {
-      if (sortCol === 'name') {
-        return dir * a.short_name.localeCompare(b.short_name);
-      }
-      if (sortCol === 'state') {
-        const stCmp = a.state.localeCompare(b.state);
-        if (stCmp !== 0) return dir * stCmp;
-        const av = primaryResults.get(a.id)?.value ?? null;
-        const bv = primaryResults.get(b.id)?.value ?? null;
-        return av === null ? (bv === null ? 0 : 1) : bv === null ? -1 : (isTimeMeasure ? av - bv : bv - av);
-      }
-      if (sortCol === 'usnews_rank') {
-        if (a.usnews_rank == null && b.usnews_rank == null) return 0;
-        if (a.usnews_rank == null) return 1;
-        if (b.usnews_rank == null) return -1;
-        return dir * (a.usnews_rank - b.usnews_rank);
-      }
-
-      const getVal = (s: SiteSummary): number | null => {
-        if (sortCol.startsWith('custom:')) return customResults.get(s.id)?.[customColumns.findIndex(c => `custom:${c.id}` === sortCol)]?.value ?? null;
-        switch (sortCol) {
-          case 'border_10m_broad':
-            return primaryResults.get(s.id)?.value ?? null;
-          case 'boundary_10m':
-            return getExactLensCountForSite(s, lens, 'border_10m', groupMetrics);
-          case 'border_10m_strict':
-            return getExactLensCountForSite(
-              s,
-              'food.meals',
-              'border_10m',
-              groupMetrics,
-            );
-          case 'point_10m_broad':
-            return getExactLensCountForSite(
-              s,
-              lens,
-              'point_10m',
-              groupMetrics,
-            );
-          case 'border_15m_broad':
-            return getExactLensCountForSite(
-              s,
-              lens,
-              'border_15m',
-              groupMetrics,
-            );
-          case 'indie_pct_10m':
-            return s.indie_pct_10m;
-          case 'eats_per_1k':
-            return getEatsPer1k(s, 'border', lens, groupMetrics);
-          case 'bubble_ratio':
-            return computeBubbleRatio(s, lens, groupMetrics);
-          default: return null;
-        }
-      };
-
-      const va = getVal(a);
-      const vb = getVal(b);
-      if (va === vb) return a.short_name.localeCompare(b.short_name);
-      if (va === null) return 1;
-      if (vb === null) return -1;
-      return dir * (va - vb);
-    });
-
-    return copy;
-  }, [
-    filteredSites,
-    sortCol,
-    sortAsc,
-    lens,
-    primaryHorizon,
-    groupMetrics, primaryResults, customResults, customColumns, isTimeMeasure,
-  ]);
-
-  const summaryStats = useMemo(() => {
-    if (filteredSites.length === 0) return null;
-
-    const withPrimary = filteredSites
-      .map((s) => ({
-        s,
-        val: primaryResults.get(s.id)?.value ?? null,
-      }))
-      .filter((entry): entry is { s: SiteSummary; val: number } => entry.val !== null)
-      .sort((a, b) => (isTimeMeasure ? a.val - b.val : b.val - a.val) || a.s.short_name.localeCompare(b.s.short_name));
-
-    const n = withPrimary.length;
-    const medianPrimary = n
-      ? (withPrimary[Math.floor((n - 1) / 2)].val + withPrimary[Math.floor(n / 2)].val) / 2
-      : null;
-
-    return {
-      count: filteredSites.length,
-      knownPrimary: withPrimary.length,
-      topPrimary: withPrimary[0]?.s ?? null,
-      topPrimaryVal: withPrimary[0]?.val ?? null,
-      medianPrimary,
-      zeroPrimary: withPrimary.filter(({ val }) => val === 0).length,
-      notReached: [...primaryResults.values()].filter(r=>r.status==='not_reached').length,
-    };
-  }, [
-    filteredSites,
-    lens,
-    primaryHorizon,
-    groupMetrics, primaryResults, isTimeMeasure,
-  ]);
-
-  const maxPrimaryCount = useMemo(() => {
-    return Math.max(
-      1,
-      ...filteredSites.map((s) =>
-        primaryResults.get(s.id)?.value ?? null,
-      ).filter((v): v is number => v !== null),
-    );
-  }, [filteredSites, primaryResults]);
+  const summaryStats = useMemo(() => summarizeRankingRows(rankingRows, primaryQuery), [rankingRows, primaryQuery]);
+  const maxPrimaryCount = summaryStats?.maxPrimaryCount ?? 1;
 
   const toggleSort = (col: RankingsSortColumn) => {
     if (sortCol === col) {
@@ -697,23 +592,20 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const studioTitle = profile.studioTitle;
   const regionLabel =
     profile.map === 'us' ? 'the US' : profile.map === 'fit' ? profile.title : `the ${profile.map.label}`;
-  const enrollmentNoun = profile.enrollment
-    ? profile.enrollment.noun[0].toUpperCase() + profile.enrollment.noun.slice(1)
-    : '';
 
   const primaryColHeader = measurementLabel(primaryHorizon);
   const primaryHeading = primaryHorizon === 'lunch_bell' ? 'Lunch walk'
     : primaryQuery.measure === 'nearest' ? 'Nearest place'
     : primaryQuery.measure === 'time_to_count' ? `Time to ${primaryQuery.count ?? 10} places`
     : primaryQuery.measure === 'gain' ? 'Additional places'
-    : primaryQuery.measure === 'ratio' ? 'Boundary / point ratio' : 'Reachable places';
+    : primaryQuery.measure === 'ratio' ? 'Boundary / point ratio' : 'Reachable';
   const primaryOrigin = primaryQuery.origin === 'point' ? 'Main point' : 'Boundary';
   const primaryDetail = primaryQuery.measure === 'ratio' ? `${primaryQuery.minutes} min`
     : primaryQuery.measure === 'gain' ? `${primaryOrigin} · ${primaryQuery.fromMinutes ?? 0}–${primaryQuery.minutes} min`
     : `${primaryOrigin} · ${isTimeMeasure ? '≤' : ''}${primaryQuery.minutes} min`;
   const inspectorMetrics = (() => {
     if (!selectedSite) return [];
-    const primary = { label: primaryColHeader, value: formatQueryResult(primaryResult(selectedSite)) };
+    const primary = { label: primaryColHeader, value: formatQueryResult(primaryResults.get(selectedSite.id)!) };
     const metricItem = (id: UsMapMetric | ScatterXMetric | ScatterYMetric, label: string) => ({
       label, value: id === 'border_10m_broad' ? primary.value : formatMetricValue(getMetricValue(selectedSite, id, lens, groupMetrics, lunchBellActive, primaryHorizon), id, primaryHorizon),
     });
@@ -723,43 +615,22 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
       const y = yOptions.find(o => o.id === yMetric) ?? yOptions[0];
       return [...(y.id === 'border_10m_broad' ? [] : [primary]), metricItem(y.id, y.id === 'border_10m_broad' ? primaryColHeader : y.label), ...(x ? [metricItem(x.id, x.label)] : [])];
     }
+    const mapOptions = getUsMapMetricOptionsForContext(lensDesc.shortLabel, profile, lunchBellActive, primaryHorizon);
     const mapOption = workspaceMode !== 'table' && studioMode === 'map'
-      ? getUsMapMetricOptionsForContext(lensDesc.shortLabel, profile, lunchBellActive, primaryHorizon).find(o => o.id === mapMetric) : undefined;
+      ? mapOptions.find(o => o.id === mapMetric) ?? mapOptions[0] : undefined;
     const other = primaryHorizon === 'point_10m' ? 'boundary_10m' : 'point_10m_broad';
     return [primary, ...(mapOption && mapOption.id !== 'border_10m_broad' && mapOption.id !== other ? [metricItem(mapOption.id, mapOption.label)] : []),
       metricItem(other, other === 'boundary_10m' ? '10 min boundary' : '10 min main point'),
       {label: 'Bubble ratio', value: formatBubbleRatio(selectedSite, lens, groupMetrics)},
-      {label: 'Indie (Food)', value: `${selectedSite.indie_pct_10m.toFixed(1)}%`}];
+      {label: 'Not marked as chains (Food)', value: `${selectedSite.indie_pct_10m.toFixed(1)}%`}];
   })();
 
-  const centerColHeader = '10 min main point';
-
-  const per1kColHeader = isDefaultFoodLens
-    ? `10 min boundary / 1k ${enrollmentNoun}`
-    : '10 min boundary / 1k';
-
-  const border15ColHeader = '15 min boundary';
-
-  const fullColumns = showAdvanced ?? false;
-  const visible = (col: RankingsSortColumn) => fullColumns || sortCol === col;
-  const showState = visible('state');
-  const showExternalRank = hasRank && visible('usnews_rank');
-  const showMeals = visible('border_10m_strict');
-  const showPoint = sortCol === 'point_10m_broad' || (primaryHorizon !== 'point_10m' && (fullColumns || !customColumns.length));
-  const showBoundary = sortCol === 'boundary_10m' || primaryHorizon === 'point_10m' ||
-    (primaryHorizon !== 'border_10m' && fullColumns);
-  const showBubble = fullColumns || sortCol === 'bubble_ratio' || (!customColumns.length && primaryQuery.measure !== 'ratio');
-  const showPer1k = profile.per1k && visible('eats_per_1k');
-  const showIndie = visible('indie_pct_10m');
-  const show15 = sortCol === 'border_15m_broad' || (primaryHorizon !== 'border_15m' && visible('border_15m_broad'));
-  const visibleColCount = 3 + [
-    showState, showExternalRank, showMeals, showPoint, showBoundary,
-    showBubble, showPer1k, showIndie, show15,
-  ].filter(Boolean).length + customColumns.length + (requirements.length ? 1 : 0);
+  const beforePrimary = referenceColumns.filter(column => column.beforePrimary);
+  const afterPrimary = referenceColumns.filter(column => !column.beforePrimary);
+  const visibleColCount = 3 + referenceColumns.length + customColumns.length + (requirements.length ? 1 : 0);
   const analyticalKeyColumns = !fullColumns && (customColumns.length > 0 || requirements.length > 0);
   const analyticalMinWidth = 46 + 180 + 140 + customColumns.length * 128
-    + (requirements.length ? 96 : 0)
-    + (visibleColCount - 3 - customColumns.length - (requirements.length ? 1 : 0)) * 105;
+    + (requirements.length ? 96 : 0) + referenceColumns.length * 105;
   const sortable = (col: RankingsSortColumn, label: React.ReactNode) => (
     <button type="button" className="rankings-sort-button" onClick={() => toggleSort(col)}>
       {label}{renderSortIcon(col)}
@@ -1096,7 +967,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   </span>
                 </div>
                 <div className="stat-tile">
-                  <span className="stat-label">Coverage</span>
+                  <span className="stat-label" title="Numeric values and targets not reached, out of the filtered sites">Coverage</span>
                   <span className="stat-value">
                     {summaryStats.knownPrimary + summaryStats.notReached}/{summaryStats.count}
                   </span>
@@ -1113,6 +984,10 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                 <Button type="button" variant="quiet"  data-active={workspaceMode !== 'visual'} aria-pressed={workspaceMode !== 'visual'} onClick={() => { if (selectedSite) setRowReveal({id: selectedSite.id}); setWorkspaceMode('table'); }}><Table2 size={14} /> Leaderboard</Button>
                 <Button type="button" variant="quiet"  data-active={workspaceMode === 'visual'} aria-pressed={workspaceMode === 'visual'} onClick={() => setWorkspaceMode('visual')}>{studioMode === 'map' ? <Globe size={14} /> : <ScatterChart size={14} />} {studioMode === 'map' ? 'Map' : 'Chart'}</Button>
               </div>
+              {summaryStats && <div className="rankings-compact-coverage">
+                <strong>{summaryStats.knownPrimary + summaryStats.notReached}/{summaryStats.count} evaluated</strong>
+                <span>{summaryStats.zeroPrimary > 0 && `${summaryStats.zeroPrimary} zero · `}{summaryStats.notReached > 0 && `${summaryStats.notReached} not reached · `}{summaryStats.count - summaryStats.knownPrimary - summaryStats.notReached} unavailable</span>
+              </div>}
               <div ref={workspaceRef} className="rankings-workspace" data-layout={workspaceMode} style={{ '--table-share': tableShare + '%' } as React.CSSProperties}>
             {/* Full Sortable Leaderboard Table */}
             <section className="surface-card rankings-table-panel" hidden={workspaceMode === 'visual'}>
@@ -1160,7 +1035,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   <thead>
                     <tr>
                       <th className="num rank-col" style={{ width: 46 }}>
-                        Rank
+                        <span title="Position in the current sort order">Row</span>
                       </th>
                       <th
                         className="sortable sticky-col"
@@ -1168,20 +1043,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       >
                         {sortable('name', NounTitle)}
                       </th>
-                      {showState && <th
-                        className="sortable col-state"
-                        aria-sort={getAriaSort('state')}
-                      >
-                        {sortable('state', 'State')}
-                      </th>}
-                      {showExternalRank && (
-                        <th
-                          className="num sortable col-rank-ext"
-                          aria-sort={getAriaSort('usnews_rank')}
-                        >
-                          {sortable('usnews_rank', profile.rank?.column)}
-                        </th>
-                      )}
+                      {beforePrimary.map(column => <th key={column.id} className={`sortable ${column.className}`} aria-sort={getAriaSort(column.id)} title={column.title}>{sortable(column.id, column.label)}</th>)}
                       <th
                         className="num sortable col-primary-metric"
                         aria-sort={getAriaSort('border_10m_broad')}
@@ -1191,53 +1053,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       </th>
                       {customColumns.map(c => <th key={c.id} className="num sortable col-custom-metric" aria-sort={getAriaSort(`custom:${c.id}`)} title={customMetricColumnLabel(c.query)}>{sortable(`custom:${c.id}`, customMetricColumnLabel(c.query))}</th>)}
                       {requirements.length > 0 && <th className="col-requirements" title="All minimum access requirements">Requirements</th>}
-                      {showBoundary && <th className="num sortable col-reference-metric" aria-sort={getAriaSort('boundary_10m')}>
-                        {sortable('boundary_10m', '10 min boundary')}
-                      </th>}
-                      {showMeals && <th
-                        className="num sortable"
-                        aria-sort={getAriaSort('border_10m_strict')}
-                        title="All meals and restaurants (Food & Drink > Meals) within a 10-minute walk from the boundary, whatever lens is selected"
-                      >
-                        {sortable('border_10m_strict', '10 min boundary (Meals)')}
-                      </th>}
-                      {showPoint && <th
-                        className="num sortable col-reference-metric"
-                        aria-sort={getAriaSort('point_10m_broad')}
-                        title={lensDesc.fullLabel}
-                      >
-                        {sortable('point_10m_broad', centerColHeader)}
-                      </th>}
-                      {showBubble && <th
-                        className="num sortable col-bubble-ratio"
-                        aria-sort={getAriaSort('bubble_ratio')}
-                        title="10-minute boundary count divided by 10-minute main point count"
-                      >
-                        {sortable('bubble_ratio', 'Bubble ratio')}
-                      </th>}
-                      {showPer1k && (
-                        <th
-                          className="num sortable"
-                          aria-sort={getAriaSort('eats_per_1k')}
-                          title={lensDesc.fullLabel}
-                        >
-                          {sortable('eats_per_1k', per1kColHeader)}
-                        </th>
-                      )}
-                      {showIndie && <th
-                        className="num sortable"
-                        aria-sort={getAriaSort('indie_pct_10m')}
-                        title="Share of independent (non-chain) Food & Drink places within a 10-minute walk; it does not change with the lens"
-                      >
-                        {sortable('indie_pct_10m', 'Indie % (Food)')}
-                      </th>}
-                      {show15 && <th
-                        className="num sortable"
-                        aria-sort={getAriaSort('border_15m_broad')}
-                        title={lensDesc.fullLabel}
-                      >
-                        {sortable('border_15m_broad', border15ColHeader)}
-                      </th>}
+                      {afterPrimary.map(column => <th key={column.id} className={`sortable ${column.className}`} aria-sort={getAriaSort(column.id)} title={column.title}>{sortable(column.id, column.label)}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -1263,30 +1079,8 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      sortedSites.map((s, idx) => {
-                        const primary = primaryResults.get(s.id) ?? primaryResult(s);
+                      sortedRows.map(({ site: s, primary, custom, references }, idx) => {
                         const primaryVal = primary.value;
-                        const strictVal = getExactLensCountForSite(
-                          s,
-                          'food.meals',
-                          'border_10m',
-                          groupMetrics,
-                        );
-                        const centerVal = getExactLensCountForSite(
-                          s,
-                          lens,
-                          'point_10m',
-                          groupMetrics,
-                        );
-                        const border15Val = getExactLensCountForSite(
-                          s,
-                          lens,
-                          'border_15m',
-                          groupMetrics,
-                        );
-                        const per1k = profile.per1k
-                          ? getEatsPer1k(s, 'border', lens, groupMetrics)
-                          : null;
                         const barPct = Math.min(
                           100,
                           ((primaryVal ?? 0) / maxPrimaryCount) * 100,
@@ -1354,14 +1148,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                                   : [s.city, tagStr || s.control || s.group].filter(Boolean).join(' · ')}
                               </div>
                             </td>
-                            {showState && <td className="col-state">{s.state}</td>}
-                            {showExternalRank && (
-                              <td className="num col-rank-ext">
-                                {s.usnews_rank != null
-                                  ? `#${s.usnews_rank}`
-                                  : '—'}
-                              </td>
-                            )}
+                            {beforePrimary.map(column => <td key={column.id} className={column.className}>{column.format(references.get(column.id) ?? null)}</td>)}
                             <td className="num col-primary-metric">
                               <div className="mini-bar-cell">
                                 <strong style={{ color: 'var(--text)' }}>
@@ -1378,32 +1165,9 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                                 </div>}
                               </div>
                             </td>
-                            {customColumns.map((c,i) => <td key={c.id} className="num col-custom-metric">{formatQueryResult(customResults.get(s.id)?.[i] ?? evaluate(s,c.query))}</td>)}
+                            {customColumns.map((c,i) => <td key={c.id} className="num col-custom-metric">{formatQueryResult(custom[i])}</td>)}
                             {requirements.length > 0 && <td className="col-requirements" title={requirementResults.get(s.id)?.checks.map(c => `${getLensDescriptor(c.requirement.lens).shortLabel}: ${formatAnalyticalValue(c.result)} (${c.status})`).join(' \u00b7 ')} data-result={requirementResults.get(s.id)?.status}>{requirementResults.get(s.id)?.status === 'pass' ? 'Match' : requirementResults.get(s.id)?.status === 'fail' ? 'Fail' : 'Unknown'}</td>}
-                            {showBoundary && <td className="num col-reference-metric">
-                              {getExactLensCountForSite(s, lens, 'border_10m', groupMetrics)?.toLocaleString() ?? '—'}
-                            </td>}
-                            {showMeals && <td className="num">
-                              {strictVal?.toLocaleString() ?? '—'}
-                            </td>}
-                            {showPoint && <td className="num col-reference-metric">
-                              {centerVal?.toLocaleString() ?? '—'}
-                            </td>}
-                            {showBubble && <td className="num col-bubble-ratio">
-                              {formatBubbleRatio(s, lens, groupMetrics)}
-                            </td>}
-                            {showPer1k && (
-                              <td className="num">
-                                {per1k !== null ? per1k.toFixed(1) : '—'}
-                              </td>
-                            )}
-                            {showIndie && <td className="num">
-                              {s.indie_pct_10m.toFixed(1)}%
-                            </td>}
-                            {show15 && <td className="num">
-                              {border15Val?.toLocaleString() ?? '—'}
-                            </td>}
-
+                            {afterPrimary.map(column => <td key={column.id} className={column.className}>{column.format(references.get(column.id) ?? null)}</td>)}
                           </tr>
                         );
                       })
