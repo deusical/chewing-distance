@@ -1,3 +1,4 @@
+import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeLogTicks,
@@ -153,11 +154,7 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
     };
     syncSize();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(syncSize);
-    ro.observe(el);
-    ro.observe(body);
-    ro.observe(controls);
-    return () => ro.disconnect();
+    return observeSettledWorkspaceSize([el, body, controls], syncSize);
   }, []);
 
   const svgW = Math.max(320, Math.round(hostWidth));
