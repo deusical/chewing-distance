@@ -1,8 +1,8 @@
 # Releases
 
-Merging code, promoting the application, syncing private source snapshots and
-publishing public data are distinct actions. Production requires explicit
-maintainer authorization.
+Merging to main deploys the application, so merging requires maintainer
+authorization. Syncing private source snapshots and publishing public data are
+separate actions; publishing data always requires its own explicit authorization.
 
 ## Merge gate
 
@@ -15,24 +15,19 @@ human approval on a solo-maintained repository.
 
 ## Application
 
-Keep Cloudflare Workers Builds as the sole build/promotion mechanism. Set the
-production deploy command to `npx wrangler versions upload`, not
-`wrangler deploy`; verify the setting before merging. The main-branch trigger
-creates release candidates, not live deployments. Automatic PR previews are not
-required; do not widen public-data CORS or add build triggers for this gate.
+Cloudflare Workers Builds is the sole build and deploy mechanism. Its one trigger
+builds main and runs `npx wrangler deploy`. Branch protection (strict Release checks,
+squash merges only, administrators included) means the merged files are the ones CI
+tested. Automatic PR previews are not required; do not widen public-data CORS or add
+build triggers for them.
 
-1. Check successful CI and Cloudflare build for the approved main commit. Match
-   the build commit to the candidate Worker version ID; record the current
-   active version ID for rollback. Confirm the candidate was uploaded, not
-   deployed, and that its commit matches the locally verified code. The preview
-   may not have access to live data under the existing CORS policy.
-2. With explicit authorization, promote the exact candidate at 100% in the
-   Workers dashboard (Deployments), not a fresh build.
-3. Confirm the active version and smoke-test Explorer, Rankings and Compare,
-   live data loading, representative metrics and browser errors. Record the
-   commit, version and results in the release record or PR.
-4. For a material regression, restore the previous known-good version via
-   Cloudflare rollback controls; verify production again.
+1. Merge one app PR at a time and let its build finish before merging the next.
+2. The "Workers Builds: chewing-distance" check on the main commit reports the deploy.
+   If it fails, production keeps the previous version.
+3. After a substantive change, check Explorer, Rankings and Compare on the live site.
+4. To roll back, run `npx wrangler rollback` (or use Deployments in the dashboard),
+   check the site again, then revert the PR. The next merge deploys main, so do not
+   leave a bad change there.
 
 ## Public dataset
 

@@ -28,6 +28,8 @@ for (const { view, label, pane, host, axis } of [
     await start(80);
     await expect(workspace).toHaveAttribute('data-workspace-resizing', axis === 'x' ? 'vertical' : 'horizontal');
     await expect.poll(size).toBeGreaterThan(initial + 50);
+    // The preview updates once per frame; let the last pointer move render before measuring.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const held = await size();
     // The committed custom properties stay unchanged while pointer movement previews geometry.
     const previewStyle = await committed();
