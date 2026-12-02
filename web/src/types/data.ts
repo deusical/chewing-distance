@@ -291,10 +291,11 @@ export interface SiteSummary {
   point_barrier_lost: number;
   indie_pct_10m: number;
   total_pool_pois: number;
-  curve_border_broad_0_25: number[];
-  curve_point_broad_0_25: number[];
-  curve_border_strict_0_25: number[];
-  curve_point_strict_0_25: number[];
+  // Curves are absent from catalog.json rows until their collection's curve file loads.
+  curve_border_broad_0_25?: number[];
+  curve_point_broad_0_25?: number[];
+  curve_border_strict_0_25?: number[];
+  curve_point_strict_0_25?: number[];
   ug_enrollment?: number | null;
   control?: string | null;
   border_10m_per_1k?: number | null;
@@ -331,6 +332,8 @@ export interface SiteIndexResponse {
   count: number;
   walk_speed_mps: number;
   sites: SiteSummary[];
+  /** Present on `catalog.json`: collection ID to the hash of its curve file. */
+  curves?: Record<string, string>;
 }
 
 export interface CollectionSliceDef {
