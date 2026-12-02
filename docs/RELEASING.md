@@ -58,6 +58,10 @@ and backs up any previous copy. A partial pilot is never publishable to producti
 Once production has arrival metrics, subsequent releases must include a complete
 validated sidecar. If a rollback predates the first arrival release, remove the
 new sidecar when restoring that older release.
+The v3 build also writes `catalog.json` and its immutable `curves/` files from
+the index. The publisher uploads the curve files with the site objects and the
+catalog with the mutable metadata, and refuses a release that drops a published
+catalog.
 
 Verify the public index, collection/metric files and representative hashed graph
 and POI URLs; smoke-test the app. Record results and allow for cache propagation.

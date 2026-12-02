@@ -7,6 +7,8 @@ The live index contained 623 sites on November 30, 2026. It is a rolling release
 | Path relative to data base URL | Contents |
 | --- | --- |
 | `index.json` | Site metadata, metrics, curves, graph and POI content hashes |
+| `catalog.json` | `index.json` without curves, plus a hash for each collection's curve file |
+| `curves/{collection}.{hash}.json` | Curves for the sites whose primary `collection` is that collection |
 | `collections.json` | Collection membership and display configuration |
 | `metrics_types.json` | Sparse primary-type reachability counts |
 | `metrics_groups.json` | Sparse taxonomy-group reachability counts |
@@ -16,6 +18,11 @@ The live index contained 623 sites on November 30, 2026. It is a rolling release
 | `sites/{id}.{hash}.json` | Older monolithic bundle, where available |
 
 Start with a fresh index and use the hashes from that exact index. Keep the index and referenced URLs together to reproduce results. Do not assume an unhashed site URL exists. The optional `metrics_arrivals.json` sidecar (see [METRIC_ENGINE.md](METRIC_ENGINE.md)) is only usable where its hashes match the release.
+
+`catalog.json` is the smaller entry point for loading. Each site's curves are in
+exactly one curve file, the one for its primary `collection`; merging a catalog
+row with its curves gives that site's `index.json` row. `index.json` remains
+complete.
 
 In split releases, the publisher omits empty non-food POI shards and records
 `domain_10m[domain] = [0, 0]`. An omitted hash with that explicit zero pair

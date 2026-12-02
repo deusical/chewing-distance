@@ -19,6 +19,7 @@ DEFAULT_R2_ACCOUNT_ID = "c5acf6f266d5686a2433e920d9a639ea"
 DEFAULT_R2_BUCKET = "chewing-distance-data"
 DEFAULT_R2_PUBLIC_URL = "https://data.chewing.dxli.dev"
 ARRIVAL_METRICS_FILE = "metrics_arrivals.json"
+CATALOG_FILE = "catalog.json"
 
 INDEX_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
 SITE_CACHE_CONTROL = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
@@ -30,6 +31,7 @@ TOP_LEVEL_META_FILES: tuple[str, ...] = (
     "metrics_groups.json",
     "metrics_types.json",
     ARRIVAL_METRICS_FILE,
+    CATALOG_FILE,
 )
 MANAGED_TOP_LEVEL_KEYS = frozenset({"index.json", *TOP_LEVEL_META_FILES})
 
@@ -113,6 +115,13 @@ def _collect_local_files(data_dir: Path) -> tuple[list[tuple[str, Path]], tuple[
         if meta_path.is_file() and meta_name not in seen_keys:
             seen_keys.add(meta_name)
             pre_index_files.append((meta_name, meta_path))
+
+    # Immutable per-collection curve files referenced by catalog.json.
+    curves_dir = data_dir / "curves"
+    if curves_dir.is_dir():
+        for curves_path in sorted(curves_dir.glob("*.json")):
+            seen_keys.add(f"curves/{curves_path.name}")
+            pre_index_files.append((f"curves/{curves_path.name}", curves_path))
 
     sites_dir = data_dir / "sites"
     if sites_dir.is_dir():
@@ -234,6 +243,11 @@ def _check_production_arrivals(data_dir: Path, index: dict[str, Any], remote: di
         raise RuntimeError(f"Production arrival metrics missing {len(missing)} site(s): {', '.join(sorted(missing)[:10])}")
 
 
+def _check_production_catalog(data_dir: Path, remote: dict[str, str]) -> None:
+    if CATALOG_FILE in remote and not (data_dir / CATALOG_FILE).is_file():
+        raise RuntimeError("Production already includes catalog.json; regenerate it for this release")
+
+
 def _check_release_aliases(index: dict[str, Any], files: list[tuple[str, Path]]) -> None:
     """An explicitly hashed file must agree with the validated plain bundle."""
     paths = dict(files)
@@ -287,8 +301,10 @@ def _save_release_backup(previous: dict[str, bytes]) -> Path:
 
 
 def _cache_control_for_key(key: str) -> str:
-    if key == "index.json":
+    if key in ("index.json", CATALOG_FILE):
         return INDEX_CACHE_CONTROL
+    if key.startswith("curves/") and key.count(".") == 2 and "/" not in key[len("curves/") :]:
+        return IMMUTABLE_SITE_CACHE_CONTROL
     if key in TOP_LEVEL_META_FILES:
         return SITE_CACHE_CONTROL
     if key.startswith("sites/") and key.endswith(".json"):
@@ -359,7 +375,7 @@ def sync_data_to_r2(
 ) -> R2SyncSummary:
     """Upload changed/new JSON files in `data_dir` to R2 with JSON + Cache-Control headers.
 
-    Uploads site objects, then mutable metadata, then index.json. Production
+    Uploads site objects and curve files, then mutable metadata and catalog.json, then index.json. Production
     requires full validation, an approved dry-run digest and preserved prior sites.
     """
     data_path = Path(data_dir)
@@ -407,6 +423,7 @@ def sync_data_to_r2(
     remote_etags = _list_remote_etags(client, resolved_bucket)
     if production:
         _check_production_arrivals(data_path, index, remote_etags)
+        _check_production_catalog(data_path, remote_etags)
     previous = (
         _production_baseline(client, resolved_bucket, remote_etags, idx_payload)
         if production else {}
@@ -448,7 +465,7 @@ def sync_data_to_r2(
     stale_keys = sorted(
         k
         for k in remote_etags
-        if k not in local_keys and (k in MANAGED_TOP_LEVEL_KEYS or k.startswith("sites/"))
+        if k not in local_keys and (k in MANAGED_TOP_LEVEL_KEYS or k.startswith(("sites/", "curves/")))
     )
 
     bytes_uploaded = sum(len(payload) for _, payload, _ in pre_index_to_upload) + (

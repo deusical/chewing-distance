@@ -952,6 +952,13 @@ def validate_data_dir(
             if arrivals_obj is not None and mt_types is not None:
                 errors.extend(validate_arrivals(arrivals_obj, index_obj, mt_types, tax_for_codes))
 
+        from .catalog import FILENAME as CATALOG_FILE, validate_catalog
+
+        if (root / CATALOG_FILE).is_file():
+            catalog_obj = _load_and_validate_lf_json_dict(root / CATALOG_FILE, CATALOG_FILE, errors)
+            if catalog_obj is not None:
+                errors.extend(validate_catalog(root, catalog_obj, index_obj))
+
         mg_groups: dict[str, Any] | None = None
         if mg_obj is not None:
             if not isinstance(mg_obj.get("groups"), dict):
