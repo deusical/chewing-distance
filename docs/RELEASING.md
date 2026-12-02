@@ -69,5 +69,19 @@ and POI URLs; smoke-test the app. Record results and allow for cache propagation
 If a metadata/index write fails or a rollback is needed, inspect the live
 release and restore the backed-up top-level JSON objects via the R2 dashboard
 or an authorized R2 client, preserving cache headers and uploading index.json
-last. Retain all prior hashed objects. Rolling top-level JSON files are not an atomic multi-object
+last. Retain prior hashed objects within the cleanup window below. Rolling top-level JSON files are not an atomic multi-object
 transaction; do not publish concurrently. See [coverage validation](../research/GOALS.md).
+
+### Storage cleanup
+
+Site files are published only under their hashed keys. `chewing-distance prune`
+lists, without changing anything, the R2 objects no retained release needs:
+unhashed copies whose hashed twin holds the same bytes, and hashed site or curve
+files that neither the live release nor a release backup in
+`pipeline/cache/release-backups/` references. Unreferenced objects newer than 30
+days (`--grace-days`) are kept so recent rollbacks still work. Top-level files and
+unrecognised names are never deleted. Use `--report <file>` for the full lists.
+Deleting is a separate, explicitly authorized step: rerun with `--apply <digest>`
+from the approved dry run. It refuses if the list has changed, archives each
+unreferenced object under `pipeline/cache/r2-archive/` before deleting, and
+checks afterwards that every live object remains.

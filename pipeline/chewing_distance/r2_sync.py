@@ -142,35 +142,23 @@ def _collect_local_files(data_dir: Path) -> tuple[list[tuple[str, Path]], tuple[
                         seen_keys.add(hashed_key)
                         pre_index_files.append((hashed_key, site_path))
 
-        # v3 split bundles (`sites/<id>/graph.json`, `sites/<id>/pois.<dom>.json`, + virtual hashed keys)
+        # v3 split bundles: a `graph.json` or `pois.<dom>.json` the index hashes is
+        # published only under its immutable hashed key, which is all readers use.
         for sub_dir in sorted(p for p in sites_dir.iterdir() if p.is_dir()):
             sid = sub_dir.name
             for f_path in sorted(sub_dir.glob("*.json")):
                 if not f_path.is_file():
                     continue
                 fname = f_path.name
-                plain_key = f"sites/{sid}/{fname}"
-                if plain_key not in seen_keys:
-                    seen_keys.add(plain_key)
-                    pre_index_files.append((plain_key, f_path))
-
+                digest = None
                 if fname == "graph.json":
-                    ghval = graph_hashes_by_id.get(sid)
-                    if ghval:
-                        v_graph_key = f"sites/{sid}/graph.{ghval}.json"
-                        if v_graph_key not in seen_keys and not (sub_dir / f"graph.{ghval}.json").is_file():
-                            seen_keys.add(v_graph_key)
-                            pre_index_files.append((v_graph_key, f_path))
-                elif fname.startswith("pois.") and fname.endswith(".json"):
-                    parts = fname.split(".")
-                    if len(parts) == 3 and all(parts):
-                        dom = parts[1]
-                        phval = (poi_hashes_by_id.get(sid) or {}).get(dom)
-                        if phval:
-                            v_pois_key = f"sites/{sid}/pois.{dom}.{phval}.json"
-                            if v_pois_key not in seen_keys and not (sub_dir / f"pois.{dom}.{phval}.json").is_file():
-                                seen_keys.add(v_pois_key)
-                                pre_index_files.append((v_pois_key, f_path))
+                    digest = graph_hashes_by_id.get(sid)
+                elif fname.startswith("pois.") and fname.count(".") == 2 and all(fname.split(".")):
+                    digest = (poi_hashes_by_id.get(sid) or {}).get(fname.split(".")[1])
+                key = f"sites/{sid}/{fname[: -len('.json')]}.{digest}.json" if digest else f"sites/{sid}/{fname}"
+                if key not in seen_keys and not (digest and (sub_dir / key.rsplit("/", 1)[1]).is_file()):
+                    seen_keys.add(key)
+                    pre_index_files.append((key, f_path))
 
     return pre_index_files, ("index.json", index_path)
 
@@ -248,18 +236,23 @@ def _check_production_catalog(data_dir: Path, remote: dict[str, str]) -> None:
         raise RuntimeError("Production already includes catalog.json; regenerate it for this release")
 
 
-def _check_release_aliases(index: dict[str, Any], files: list[tuple[str, Path]]) -> None:
-    """An explicitly hashed file must agree with the validated plain bundle."""
+def _check_release_aliases(data_dir: Path, index: dict[str, Any], files: list[tuple[str, Path]]) -> None:
+    """Every hashed key the index references is published and agrees with the validated plain bundle."""
     paths = dict(files)
     for row in index["sites"]:
         sid = row["id"]
         if row.get("graph_hash"):
-            pairs = [(f"sites/{sid}/graph.json", f"sites/{sid}/graph.{row['graph_hash']}.json")]
-            pairs.extend(
-                (f"sites/{sid}/pois.{dom}.json", f"sites/{sid}/pois.{dom}.{digest}.json")
-                for dom, digest in row["poi_hashes"].items()
-            )
-        elif row.get("hash"):
+            hashed = [f"graph.{row['graph_hash']}.json"]
+            hashed.extend(f"pois.{dom}.{digest}.json" for dom, digest in row["poi_hashes"].items())
+            for name in hashed:
+                source = paths.get(f"sites/{sid}/{name}")
+                if source is None:
+                    raise RuntimeError(f"Missing referenced release bundle: sites/{sid}/{name}")
+                plain = data_dir / "sites" / sid / ".".join([*name.split(".")[:-2], "json"])
+                if plain.is_file() and plain != source and plain.read_bytes() != source.read_bytes():
+                    raise RuntimeError(f"Conflicting hashed release bundle: sites/{sid}/{name}")
+            continue
+        if row.get("hash"):
             pairs = [(f"sites/{sid}.json", f"sites/{sid}.{row['hash']}.json")]
         else:
             continue
@@ -412,7 +405,7 @@ def sync_data_to_r2(
     if production:
         _release_ids(idx_payload)
         index = json.loads(idx_payload)
-        _check_release_aliases(index, pre_index_files)
+        _check_release_aliases(data_path, index, pre_index_files)
         if index.get("schema_version") == "3.0":
             from .release_collections import validate_release_collections
 
