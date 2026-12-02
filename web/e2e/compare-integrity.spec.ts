@@ -166,3 +166,49 @@ test('Add place picker fits short viewports and restores keyboard focus', async 
   await expect(page.getByRole('combobox', { name: 'Replace comparison selection with a preset' })).toBeFocused();
   await expect(addThird).toHaveCount(0);
 });
+
+test('curves load per collection only when a view needs them, without flashing unavailable values', async ({ page }) => {
+  const curveFiles: string[] = [];
+  page.on('request', request => {
+    const match = /\/curves\/([a-z_]+)\./.exec(request.url());
+    if (match) curveFiles.push(match[1]);
+  });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/__fixture_data/curves/tech_campuses.*', async route => { await gate; await route.continue(); });
+
+  await page.goto('/?view=compare&compare=fixture_positive,fixture_zero');
+  await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill('2'));
+  expect(curveFiles).toEqual(['universities']);
+
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Find a place' });
+  await dialog.getByRole('textbox', { name: 'Search places' }).fill('Fixture Technology');
+  try {
+    await dialog.getByRole('button', { name: 'Add Fixture Technology to Compare' }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.app-body')).toHaveAttribute('aria-busy', 'true');
+    // The previous comparison stays on screen until the new place's curves arrive.
+    await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill('2'));
+    await expect(values(page, 'Fixture Technology')).toHaveCount(0);
+  } finally { release(); }
+  await expect(values(page, 'Fixture Technology')).toHaveText(Array(5).fill('1'));
+  await expect(page.locator('.app-body')).toHaveAttribute('aria-busy', 'false');
+  expect(curveFiles).toEqual(['universities', 'tech_campuses']);
+});
+
+test('a failed curve file does not block the view', async ({ page }) => {
+  await page.route('**/__fixture_data/curves/tech_campuses.*', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.goto('/?view=compare&compare=fixture_positive,fixture_zero');
+  await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill('2'));
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Find a place' });
+  await dialog.getByRole('textbox', { name: 'Search places' }).fill('Fixture Technology');
+  await dialog.getByRole('button', { name: 'Add Fixture Technology to Compare' }).click();
+  await page.keyboard.press('Escape');
+  // Compare can still fill these from the walking data once it loads.
+  await expect(values(page, 'Fixture Technology')).toHaveCount(5);
+  await expect(values(page, 'Fixture Positive')).toHaveText(Array(5).fill('2'));
+  await expect(page.locator('.app-body')).toHaveAttribute('aria-busy', 'false');
+});

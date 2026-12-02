@@ -91,7 +91,7 @@ export const App: React.FC = () => {
   }, [theme]);
 
   // Load the published site index and collections; the app needs both. A catalog
-  // release first loads curves for the places this URL shows, then the rest.
+  // release also loads the curves this URL needs before the first render.
   const urlStateRef = useRef(urlState);
   urlStateRef.current = urlState;
   useEffect(() => {
@@ -107,11 +107,6 @@ export const App: React.FC = () => {
         if (!active) return;
         setCollections(cols);
         setIndexData(ready);
-        for (const collection of pendingCurveCollections()) {
-          fetchCurves([collection])
-            .then(next => { if (active) setIndexData(next); })
-            .catch(() => { /* Those places show unavailable measurements until reload. */ });
-        }
       })
       .catch((err: unknown) => {
         if (active) setIndexError(
@@ -123,6 +118,7 @@ export const App: React.FC = () => {
 
   const retryCatalog = useCallback(() => {
     setIndexError(null);
+    setFailedCurves(new Set());
     setGroupStatus('loading');
     setCatalogAttempt(attempt => attempt + 1);
   }, []);
@@ -186,6 +182,31 @@ export const App: React.FC = () => {
     () => new Set(sites.map((s) => s.id)),
     [sites],
   );
+
+  // Curves load per collection when a view first needs them. Until they arrive,
+  // keep rendering the last state that had its data, so values never flash as
+  // unavailable. A collection whose curves fail renders without them.
+  const [failedCurves, setFailedCurves] = useState<ReadonlySet<string>>(() => new Set());
+  const missingCurves = useMemo(() => {
+    if (!indexData) return '';
+    const ids = new Set([urlState.siteId, urlState.rankingsSelectedSite ?? '', ...urlState.compareIds]);
+    for (const site of indexData.sites) {
+      if (site.collection === urlState.collection || site.collections?.includes(urlState.collection)) ids.add(site.id);
+    }
+    return pendingCurveCollections(ids).filter(c => !failedCurves.has(c)).join(',');
+  }, [indexData, urlState.collection, urlState.siteId, urlState.rankingsSelectedSite, urlState.compareIds, failedCurves]);
+  useEffect(() => {
+    if (!missingCurves) return;
+    let active = true;
+    const wanted = missingCurves.split(',');
+    fetchCurves(wanted)
+      .then(next => { if (active) setIndexData(next); })
+      .catch(() => { if (active) setFailedCurves(prev => new Set([...prev, ...wanted])); });
+    return () => { active = false; };
+  }, [missingCurves]);
+  const shownStateRef = useRef(urlState);
+  if (!missingCurves) shownStateRef.current = urlState;
+  const shown = shownStateRef.current;
 
   // Normalize legacy/canonical 4-slug aliases on both siteId and compareIds once index loads
   useEffect(() => {
@@ -258,27 +279,27 @@ export const App: React.FC = () => {
   }, [cmdOpen, indexData]);
 
   const currentSiteSummary = useMemo(
-    () => sites.find((s) => s.id === resolveAvailableSiteId(urlState.siteId, availableSiteIds)),
-    [sites, urlState.siteId, availableSiteIds],
+    () => sites.find((s) => s.id === resolveAvailableSiteId(shown.siteId, availableSiteIds)),
+    [sites, shown.siteId, availableSiteIds],
   );
 
   // Keep document title informative across views, collections & lenses
   useEffect(() => {
-    const lensDesc = getLensDescriptor(urlState.lens);
-    const colTitle = getCollectionProfile(urlState.collection, collections).title;
-    if (urlState.view === 'rankings') {
+    const lensDesc = getLensDescriptor(shown.lens);
+    const colTitle = getCollectionProfile(shown.collection, collections).title;
+    if (shown.view === 'rankings') {
       document.title =
-        urlState.lens === 'food'
+        shown.lens === 'food'
           ? `${colTitle} Rankings — Chewing Distance`
           : `${colTitle} ${lensDesc.shortLabel} Rankings — Chewing Distance`;
-    } else if (urlState.view === 'compare') {
+    } else if (shown.view === 'compare') {
       document.title = 'Walkability Compare — Chewing Distance';
     } else if (currentSiteSummary) {
       document.title = `${currentSiteSummary.short_name} — Chewing Distance`;
     } else {
       document.title = 'Chewing Distance — Walking Access Explorer';
     }
-  }, [urlState.view, urlState.collection, urlState.lens, currentSiteSummary]);
+  }, [shown.view, shown.collection, shown.lens, currentSiteSummary, collections]);
 
   const handleChangeLens = useCallback((rawLens: string) => {
     const lens = normalizeLens(rawLens);
@@ -356,11 +377,11 @@ export const App: React.FC = () => {
   return (
     <div className="app-shell">
       <TopNav
-        view={urlState.view}
+        view={shown.view}
         onChangeView={(view) => setUrlState((s) => ({ ...s, view }))}
         campusCount={sites.length}
         placesReady={indexData !== null}
-        compareCount={urlState.compareIds.length}
+        compareCount={shown.compareIds.length}
         theme={theme}
         onToggleTheme={() =>
           setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
@@ -371,7 +392,7 @@ export const App: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        style={urlState.compareIds.length >= MAX_COMPARE_SITES ? {
+        style={shown.compareIds.length >= MAX_COMPARE_SITES ? {
           flexShrink: 0,
           padding: '6px 12px',
           textAlign: 'center',
@@ -381,33 +402,33 @@ export const App: React.FC = () => {
           color: 'var(--text-secondary)',
         } : undefined}
       >
-        {urlState.compareIds.length >= MAX_COMPARE_SITES
+        {shown.compareIds.length >= MAX_COMPARE_SITES
           ? 'Compare is full (4 of 4). Remove a place before adding another.'
           : ''}
       </div>
 
-      <div className="app-body">
+      <div className="app-body" aria-busy={missingCurves !== ''}>
         {!indexData ? (
           <CatalogStatus error={indexError} onRetry={retryCatalog} />
-        ) : urlState.view === 'map' && !currentSiteSummary ? (
+        ) : shown.view === 'map' && !currentSiteSummary ? (
           <MissingPlace onFind={() => setCmdOpen(true)} onRankings={() => setUrlState(s => ({ ...s, view: 'rankings' }))} />
-        ) : urlState.view === 'map' ? (
+        ) : shown.view === 'map' ? (
           <ExplorerView
-            siteId={urlState.siteId}
+            siteId={shown.siteId}
             siteSummary={currentSiteSummary}
             collections={collections}
-            originId={urlState.originId}
-            walkMins={urlState.walkMins}
-            lens={urlState.lens}
-            ownershipMode={urlState.ownershipMode}
-            srcFilter={urlState.srcFilter}
-            lunchMode={urlState.lunchMode}
-            breakMins={urlState.breakMins}
-            dwellMins={urlState.dwellMins}
-            showCircle={urlState.showCircle}
+            originId={shown.originId}
+            walkMins={shown.walkMins}
+            lens={shown.lens}
+            ownershipMode={shown.ownershipMode}
+            srcFilter={shown.srcFilter}
+            lunchMode={shown.lunchMode}
+            breakMins={shown.breakMins}
+            dwellMins={shown.dwellMins}
+            showCircle={shown.showCircle}
             theme={theme}
             walkMps={walkMps}
-            inCompare={urlState.compareIds.includes(urlState.siteId)}
+            inCompare={shown.compareIds.includes(shown.siteId)}
             onChangeOrigin={(originId) =>
               setUrlState((s) => ({ ...s, originId }))
             }
@@ -437,7 +458,7 @@ export const App: React.FC = () => {
             onOpenCommandModal={() => setCmdOpen(true)}
             onJumpToCollection={jumpToCollection}
           />
-        ) : urlState.view === 'rankings' ? (
+        ) : shown.view === 'rankings' ? (
           <RankingsView
             sites={sites}
             collections={collections}
@@ -445,23 +466,23 @@ export const App: React.FC = () => {
             groupStatus={groupStatus}
             onRetryGroupMetrics={retryGroups}
             theme={theme}
-            compareIds={urlState.compareIds}
-            collection={urlState.collection}
-            slice={urlState.slice}
-            lens={urlState.lens}
-            lunchBellActive={urlState.rankingsLunchBell}
-            horizon={urlState.rankingsHorizon}
-            requirements={urlState.rankingsRequirements}
-            customColumns={urlState.rankingsCustomColumns}
-            requirementFilter={urlState.rankingsRequirementFilter}
+            compareIds={shown.compareIds}
+            collection={shown.collection}
+            slice={shown.slice}
+            lens={shown.lens}
+            lunchBellActive={shown.rankingsLunchBell}
+            horizon={shown.rankingsHorizon}
+            requirements={shown.rankingsRequirements}
+            customColumns={shown.rankingsCustomColumns}
+            requirementFilter={shown.rankingsRequirementFilter}
             onChangeRequirements={(rankingsRequirements) => setUrlState(s => ({ ...s, rankingsRequirements, rankingsRequirementFilter: rankingsRequirements.length ? s.rankingsRequirementFilter : 'all' }))}
             onChangeCustomColumns={(rankingsCustomColumns) => setUrlState(s => ({ ...s, rankingsCustomColumns, ...(s.rankingsSort.startsWith('custom:') && !rankingsCustomColumns.some(c => `custom:${c.id}` === s.rankingsSort) ? { rankingsSort: 'border_10m_broad' as const, rankingsSortAsc: lowerIsBetter(measurementQuery(s.lens, s.rankingsHorizon)) } : {}) }))}
             onChangeRequirementFilter={(rankingsRequirementFilter) => setUrlState(s => ({ ...s, rankingsRequirementFilter }))}
-            stateFilter={urlState.rankingsState}
-            studioMode={urlState.rankingsStudio}
-            selectedSiteId={urlState.rankingsSelectedSite}
-            searchQuery={urlState.rankingsQuery}
-            workspaceMode={urlState.rankingsLayout === 'auto' ? undefined : urlState.rankingsLayout}
+            stateFilter={shown.rankingsState}
+            studioMode={shown.rankingsStudio}
+            selectedSiteId={shown.rankingsSelectedSite}
+            searchQuery={shown.rankingsQuery}
+            workspaceMode={shown.rankingsLayout === 'auto' ? undefined : shown.rankingsLayout}
             onChangeSelectedSite={changeRankingsSelection}
             onChangeSearchQuery={(rankingsQuery) =>
               setUrlState((s) => ({ ...s, rankingsQuery }))
@@ -469,12 +490,12 @@ export const App: React.FC = () => {
             onChangeWorkspaceMode={(rankingsLayout) =>
               setUrlState((s) => ({ ...s, rankingsLayout }))
             }
-            mapMetric={urlState.rankingsMapMetric}
-            xMetric={urlState.rankingsX}
-            yMetric={urlState.rankingsY}
-            scaleMode={urlState.rankingsScale}
-            sortCol={urlState.rankingsSort}
-            sortAsc={urlState.rankingsSortAsc}
+            mapMetric={shown.rankingsMapMetric}
+            xMetric={shown.rankingsX}
+            yMetric={shown.rankingsY}
+            scaleMode={shown.rankingsScale}
+            sortCol={shown.rankingsSort}
+            sortAsc={shown.rankingsSortAsc}
             onChangeCollection={(collection) =>
               setUrlState((s) => ({
                 ...s,
@@ -527,13 +548,13 @@ export const App: React.FC = () => {
             sites={sites}
             collections={collections}
             groupMetrics={groupMetrics}
-            compareIds={urlState.compareIds}
-            originMode={urlState.compareOriginMode}
-            lens={urlState.lens}
+            compareIds={shown.compareIds}
+            originMode={shown.compareOriginMode}
+            lens={shown.lens}
             walkMps={walkMps}
-            scaleMode={urlState.compareScale}
-            compareMode={urlState.compareMode}
-            compareWalkMins={urlState.compareWalkMins}
+            scaleMode={shown.compareScale}
+            compareMode={shown.compareMode}
+            compareWalkMins={shown.compareWalkMins}
             theme={theme}
             onSetCompareIds={(compareIds) =>
               setUrlState((s) => compareIds.length <= MAX_COMPARE_SITES
@@ -587,9 +608,9 @@ export const App: React.FC = () => {
         sites={sites}
         collections={collections}
         groupMetrics={groupMetrics}
-        lens={urlState.lens}
-        currentSiteId={urlState.siteId}
-        compareIds={urlState.compareIds}
+        lens={shown.lens}
+        currentSiteId={shown.siteId}
+        compareIds={shown.compareIds}
         onClose={() => setCmdOpen(false)}
         onSelectSite={jumpToExplorer}
         onToggleCompare={toggleCompare}
