@@ -1008,4 +1008,9 @@ def build_v3_split_release(
     (out_dir / "index.json").write_bytes(
         _dump_json_indent2(index_payload)
     )
+    # Once enabled, keep the optional sidecar in step with subsequent builds.
+    from .arrivals import FILENAME, write_arrivals
+
+    if (out_dir / FILENAME).is_file():
+        write_arrivals(out_dir)
     return index_payload

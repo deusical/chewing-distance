@@ -533,3 +533,49 @@ def test_production_checks_collection_membership(tmp_path: Path, monkeypatch: py
     with pytest.raises(RuntimeError, match="Production collection validation failed"):
         sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
     assert not client.put_order
+
+
+def test_production_arrivals_release_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from chewing_distance.arrivals import FILENAME, write_arrivals
+    from test_type_metrics import _build_berkeley
+
+    data_dir = _build_berkeley(tmp_path)
+    monkeypatch.setattr("chewing_distance.r2_sync.PIPELINE_DIR", tmp_path)
+    index_path = data_dir / "index.json"
+    previous_index = index_path.read_bytes()
+    client = _FakeS3Client({"index.json": previous_index})
+    initial = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+
+    path = write_arrivals(data_dir, site_ids=[])
+    with pytest.raises(RuntimeError, match="arrival metrics missing 1 site"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order
+
+    write_arrivals(data_dir)
+    approved = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert approved.release_digest != initial.release_digest
+    assert not client.put_order
+    with pytest.raises(RuntimeError, match="approved dry-run digest"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, expected_release=initial.release_digest)
+    assert not client.put_order
+
+    # Force an index write so the metadata/index ordering is observable.
+    sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, force=True, expected_release=approved.release_digest)
+    keys = [key for key, _, _ in client.put_order]
+    assert keys[-1] == "index.json"
+    assert keys.index(FILENAME) > max(i for i, key in enumerate(keys) if key.startswith("sites/"))
+    assert client.remote[FILENAME] == path.read_bytes()
+    assert dict((key, cache) for key, _, cache in client.put_order)[FILENAME] == SITE_CACHE_CONTROL
+
+    previous_arrivals = path.read_bytes()
+    client.put_order.clear()
+    path.unlink()
+    with pytest.raises(RuntimeError, match="already includes arrival metrics"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert not client.put_order
+    path.write_bytes(previous_arrivals)
+    # Force a second publication to verify the previous sidecar is backed up.
+    sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, force=True, expected_release=approved.release_digest)
+    backups = list(tmp_path.glob(f"cache/release-backups/*/{FILENAME}"))
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == previous_arrivals

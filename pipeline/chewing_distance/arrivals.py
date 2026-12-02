@@ -1,4 +1,4 @@
-"""Local, additive arrival histograms for a v3 split release.
+"""Additive arrival histograms for a v3 split release.
 
 Each type has two sparse histograms, boundary then main point. Bin k
 counts arrivals in ((k-1)*30, k*30] seconds; bin 0 counts exact zero.

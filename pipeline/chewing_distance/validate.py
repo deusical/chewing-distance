@@ -944,7 +944,7 @@ def validate_data_dir(
             else:
                 mt_types = mt_obj["types"]
 
-        # Optional local sidecar: absence leaves existing releases valid.
+        # Optional sidecar: local pilots may be partial; production requires full coverage.
         from .arrivals import FILENAME, validate_arrivals
 
         if (root / FILENAME).is_file():

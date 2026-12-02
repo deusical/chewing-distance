@@ -35,6 +35,7 @@ Use the populated `pipeline/data_out/` or another explicitly validated full
 release. Preserve private source changes separately with `chewing-distance data push`.
 
 ```sh
+chewing-distance build-arrivals --data-dir pipeline/data_out
 chewing-distance validate --data-dir pipeline/data_out
 chewing-distance publish --data-dir pipeline/data_out --dry-run
 # Only after explicit approval of the exact candidate digest printed above:
@@ -50,8 +51,13 @@ and backs up the previous index and mutable metadata under the ignored
 `pipeline/cache/release-backups/` directory before writing. Keep this backup
 and prior hashed artifacts. A dry run validates and compares without uploading;
 the approved digest covers every candidate upload payload. Do not modify the
-candidate directory during validation or publication. The optional local
-`metrics_arrivals.json` sidecar is not yet published.
+candidate directory during validation or publication. For v3 releases, generate
+`metrics_arrivals.json` for all sites (without `--sites`). The publisher includes
+it in the release digest, uploads it with the mutable metadata before the index,
+and backs up any previous copy. A partial pilot is never publishable to production.
+Once production has arrival metrics, subsequent releases must include a complete
+validated sidecar. If a rollback predates the first arrival release, remove the
+new sidecar when restoring that older release.
 
 Verify the public index, collection/metric files and representative hashed graph
 and POI URLs; smoke-test the app. Record results and allow for cache propagation.
