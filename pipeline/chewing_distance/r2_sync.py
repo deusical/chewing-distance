@@ -18,6 +18,7 @@ DEFAULT_DATA_DIR = PIPELINE_DIR / "data_out"
 DEFAULT_R2_ACCOUNT_ID = "c5acf6f266d5686a2433e920d9a639ea"
 DEFAULT_R2_BUCKET = "chewing-distance-data"
 DEFAULT_R2_PUBLIC_URL = "https://data.chewing.dxli.dev"
+ARRIVAL_METRICS_FILE = "metrics_arrivals.json"
 
 INDEX_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
 SITE_CACHE_CONTROL = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
@@ -28,6 +29,7 @@ TOP_LEVEL_META_FILES: tuple[str, ...] = (
     "taxonomy.json",
     "metrics_groups.json",
     "metrics_types.json",
+    ARRIVAL_METRICS_FILE,
 )
 MANAGED_TOP_LEVEL_KEYS = frozenset({"index.json", *TOP_LEVEL_META_FILES})
 
@@ -217,6 +219,21 @@ def _release_ids(payload: bytes) -> set[str]:
         raise RuntimeError("Invalid production release index") from exc
 
 
+def _check_production_arrivals(data_dir: Path, index: dict[str, Any], remote: dict[str, str]) -> None:
+    """Publish only complete, validated arrival indexes and prevent later omissions."""
+    path = data_dir / ARRIVAL_METRICS_FILE
+    if not path.is_file():
+        if ARRIVAL_METRICS_FILE in remote:
+            raise RuntimeError("Production already includes arrival metrics; regenerate them for this release")
+        return
+    if index.get("schema_version") != "3.0":
+        raise RuntimeError("Arrival metrics require a v3 split release")
+    payload = json.loads(path.read_bytes())
+    missing = {row["id"] for row in index["sites"]} - set(payload["sites"])
+    if missing:
+        raise RuntimeError(f"Production arrival metrics missing {len(missing)} site(s): {', '.join(sorted(missing)[:10])}")
+
+
 def _check_release_aliases(index: dict[str, Any], files: list[tuple[str, Path]]) -> None:
     """An explicitly hashed file must agree with the validated plain bundle."""
     paths = dict(files)
@@ -387,9 +404,9 @@ def sync_data_to_r2(
             errors = validate_release_collections(index, collections)
             if errors:
                 raise RuntimeError(f"Production collection validation failed: {'; '.join(errors[:5])}")
-        if (data_path / "metrics_arrivals.json").is_file():
-            print("NOTE: metrics_arrivals.json is local-only and is not published.")
     remote_etags = _list_remote_etags(client, resolved_bucket)
+    if production:
+        _check_production_arrivals(data_path, index, remote_etags)
     previous = (
         _production_baseline(client, resolved_bucket, remote_etags, idx_payload)
         if production else {}

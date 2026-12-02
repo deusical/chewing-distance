@@ -27,7 +27,7 @@ current filtered/sorted rows, primary/custom query results and requirement
 results, including units, status and time resolution; it is not a dump of
 every legacy table field.
 
-## Local arrival sidecar
+## Arrival sidecar
 
 For a v3 split release already present on disk:
 
@@ -40,6 +40,8 @@ An optional `--sites id1,id2` limits generation to a pilot. Output is
 `metrics_arrivals.json` beside the existing index. The builder verifies shard
 hashes and parity with existing metric counts and domain curves; validation
 also checks a sidecar when present. No publishing is performed.
+Subsequent split-release builds into a directory containing the sidecar refresh
+it for the entire new index, so an ordinary data update cannot leave stale arrivals.
 
 Schema 1.0 stores `bin_seconds: 30`, `max_seconds: 1500`, and
 `counting: "primary_type"`. Each site has its graph and POI shard hashes and a
@@ -63,8 +65,9 @@ The optional dev-only middleware serves the local sidecar and proxies other
 requests to the existing published release. No production URL or publication
 workflow is changed. If the sidecar is missing or stale, supported legacy
 measurements remain available and unsupported queries report unavailable.
-A later release must explicitly regenerate and include the validated sidecar
-for its matching index; the current publishing configuration is unchanged.
+A production release with arrival metrics must contain a complete validated sidecar
+for its matching index. The publisher includes the file in its release digest and
+rollback metadata; subsequent releases must regenerate it. See [release procedures](RELEASING.md).
 
 Existing Explorer and Compare live routing are preserved; Rankings transfers
 the selected site's origin and time budget to Explorer when exploring a result.

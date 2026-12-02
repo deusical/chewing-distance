@@ -10,6 +10,7 @@ The live index contained 623 sites on November 30, 2026. It is a rolling release
 | `collections.json` | Collection membership and display configuration |
 | `metrics_types.json` | Sparse primary-type reachability counts |
 | `metrics_groups.json` | Sparse taxonomy-group reachability counts |
+| `metrics_arrivals.json` | Optional 30-second primary-type arrival histograms |
 | `sites/{id}/graph.{graph_hash}.json` | Walking graph, boundaries and presets |
 | `sites/{id}/pois.{domain}.{poi_hash}.json` | POIs for one domain with graph snaps |
 | `sites/{id}.{hash}.json` | Older monolithic bundle, where available |

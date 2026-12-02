@@ -77,3 +77,12 @@ def test_validator_detects_corruption_and_stale_inputs(tmp_path):
     graph.write_bytes(graph.read_bytes() + b" ")
     with pytest.raises(ValueError, match="hash differs"):
         write_arrivals(root)
+
+
+def test_split_rebuild_refreshes_enabled_arrival_metrics(tmp_path):
+    root = _build_berkeley(tmp_path)
+    path = write_arrivals(root, site_ids=[])
+    assert json.loads(path.read_bytes())["sites"] == {}
+    _build_berkeley(tmp_path)
+    assert set(json.loads(path.read_bytes())["sites"]) == {"uc_berkeley"}
+    assert validate_data_dir(root).ok
