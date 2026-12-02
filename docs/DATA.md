@@ -15,9 +15,8 @@ The live index contained 623 sites on November 30, 2026. It is a rolling release
 | `metrics_arrivals.json` | Optional 30-second primary-type arrival histograms |
 | `sites/{id}/graph.{graph_hash}.json` | Walking graph, boundaries and presets |
 | `sites/{id}/pois.{domain}.{poi_hash}.json` | POIs for one domain with graph snaps |
-| `sites/{id}.{hash}.json` | Older monolithic bundle, where available |
 
-Start with a fresh index and use the hashes from that exact index. Keep the index and referenced URLs together to reproduce results. Do not assume an unhashed site URL exists. The optional `metrics_arrivals.json` sidecar (see [METRIC_ENGINE.md](METRIC_ENGINE.md)) is only usable where its hashes match the release.
+Start with a fresh index and use the hashes from that exact index. Keep the index and referenced URLs together to reproduce results. Site files are published only under these hashed names. The optional `metrics_arrivals.json` sidecar (see [METRIC_ENGINE.md](METRIC_ENGINE.md)) is only usable where its hashes match the release.
 
 `catalog.json` is the smaller entry point for loading. Each site's curves are in
 exactly one curve file, the one for its primary `collection`; merging a catalog

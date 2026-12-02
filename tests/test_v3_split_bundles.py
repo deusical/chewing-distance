@@ -805,9 +805,9 @@ def test_end_to_end_multi_domain_conflate_to_v3_split_to_r2_sync(tmp_path: Path)
 
     client = _FakeS3Client()
     summary = sync_data_to_r2(out_dir, bucket="bkt", client=client, workers=4)
-    # 4 top-level meta + catalog + 1 curves + (1 graph + 1 v_graph) + 3*(1 pois + 1 v_pois) + 1 index = 15 keys
-    assert summary.total_local == 15
-    assert summary.uploaded == 15
+    # 4 top-level meta + catalog + 1 curves + 1 hashed graph + 3 hashed pois + 1 index = 11 keys
+    assert summary.total_local == 11
+    assert summary.uploaded == 11
     assert client.put_order[-1][0] == "index.json"
 
     cc_by_key = {k: cc for k, _, cc in client.put_order}
@@ -815,13 +815,9 @@ def test_end_to_end_multi_domain_conflate_to_v3_split_to_r2_sync(tmp_path: Path)
     assert cc_by_key["taxonomy.json"] == SITE_CACHE_CONTROL
     assert cc_by_key["metrics_groups.json"] == SITE_CACHE_CONTROL
     assert cc_by_key["metrics_types.json"] == SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/graph.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/graph.{gh}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/pois.food.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/pois.food.{ph_food}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/pois.grocery.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/pois.grocery.{ph_groc}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/pois.essentials.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/pois.essentials.{ph_ess}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
     assert cc_by_key["index.json"] == INDEX_CACHE_CONTROL
 

@@ -359,16 +359,18 @@ def test_v3_split_bundle_virtual_hashes_crlf_metadata_and_stale_cleanup(tmp_path
         "sites/legacy_v2.json": b'{"id":"legacy_v2"}',
         "sites/legacy_v2.deadbeef.json": b'{"id":"legacy_v2"}',
         "sites/uc_berkeley/pois.transit.00112233.json": b"{}",
+        # Unhashed copies are no longer published, so they are stale too.
+        "sites/uc_berkeley/graph.json": graph_bytes,
         "unrelated/keep_me.txt": b"keep",
     }
     client = _FakeS3Client(remote_objects=stale_remote)
     summary = sync_data_to_r2(data_dir, bucket="bkt", client=client, workers=4, delete_stale=True)
 
-    # 4 top-level meta + 3 plain split + 3 virtual hashed split + 1 index.json = 11 total_local
-    assert summary.total_local == 11
-    assert summary.uploaded == 11
+    # 4 top-level meta + 3 hashed split bundles + 1 index.json = 8 total_local
+    assert summary.total_local == 8
+    assert summary.uploaded == 8
     assert summary.skipped_unchanged == 0
-    assert summary.deleted == 3
+    assert summary.deleted == 4
 
     # index.json MUST be uploaded strictly last, after metadata and all split bundles
     uploaded_keys = [k for k, _, _ in client.put_order]
@@ -379,11 +381,8 @@ def test_v3_split_bundle_virtual_hashes_crlf_metadata_and_stale_cleanup(tmp_path
         "taxonomy.json",
         "metrics_groups.json",
         "metrics_types.json",
-        "sites/uc_berkeley/graph.json",
         f"sites/uc_berkeley/graph.{gh}.json",
-        "sites/uc_berkeley/pois.food.json",
         f"sites/uc_berkeley/pois.food.{fh}.json",
-        "sites/uc_berkeley/pois.grocery.json",
         f"sites/uc_berkeley/pois.grocery.{grh}.json",
     }
 
@@ -392,11 +391,8 @@ def test_v3_split_bundle_virtual_hashes_crlf_metadata_and_stale_cleanup(tmp_path
     assert cc_by_key["taxonomy.json"] == SITE_CACHE_CONTROL
     assert cc_by_key["metrics_groups.json"] == SITE_CACHE_CONTROL
     assert cc_by_key["metrics_types.json"] == SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/graph.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/graph.{gh}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/pois.food.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/pois.food.{fh}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
-    assert cc_by_key["sites/uc_berkeley/pois.grocery.json"] == SITE_CACHE_CONTROL
     assert cc_by_key[f"sites/uc_berkeley/pois.grocery.{grh}.json"] == IMMUTABLE_SITE_CACHE_CONTROL
     assert cc_by_key["index.json"] == INDEX_CACHE_CONTROL
 
@@ -414,13 +410,14 @@ def test_v3_split_bundle_virtual_hashes_crlf_metadata_and_stale_cleanup(tmp_path
     assert "sites/legacy_v2.json" not in client.remote
     assert "sites/legacy_v2.deadbeef.json" not in client.remote
     assert "sites/uc_berkeley/pois.transit.00112233.json" not in client.remote
+    assert "sites/uc_berkeley/graph.json" not in client.remote
     assert client.remote["unrelated/keep_me.txt"] == b"keep"
 
-    # Re-running against the already-synced LF remote skips all 11 files
+    # Re-running against the already-synced LF remote skips all 8 files
     client.put_order.clear()
     resync = sync_data_to_r2(data_dir, bucket="bkt", client=client, workers=2)
     assert resync.uploaded == 0
-    assert resync.skipped_unchanged == 11
+    assert resync.skipped_unchanged == 8
     assert client.put_order == []
 
 
@@ -579,3 +576,25 @@ def test_production_arrivals_release_lifecycle(tmp_path: Path, monkeypatch: pyte
     backups = list(tmp_path.glob(f"cache/release-backups/*/{FILENAME}"))
     assert len(backups) == 1
     assert backups[0].read_bytes() == previous_arrivals
+
+
+def test_production_v3_publishes_hashed_keys_and_rejects_conflicting_copies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir = tmp_path / "data"
+    site = data_dir / "sites" / "a"
+    site.mkdir(parents=True)
+    graph, food = b'{"graph":1}', b'{"food":1}'
+    gh, fh = hashlib.md5(graph).hexdigest()[:8], hashlib.md5(food).hexdigest()[:8]
+    (site / "graph.json").write_bytes(graph)
+    (site / "pois.food.json").write_bytes(food)
+    index = {"schema_version": "2.1", "count": 1, "sites": [{"id": "a", "graph_hash": gh, "poi_hashes": {"food": fh}}]}
+    (data_dir / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    monkeypatch.setattr("chewing_distance.r2_sync.PIPELINE_DIR", tmp_path)
+    monkeypatch.setattr("chewing_distance.validate.validate_data_dir", lambda path: SimpleNamespace(ok=True))
+    client = _FakeS3Client({"index.json": json.dumps(index).encode()})
+
+    dry = sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
+    assert dry.total_local == 3 and dry.uploaded == 2  # the hashed graph and food files only
+
+    (site / f"graph.{gh}.json").write_bytes(b'{"graph":"stale"}')
+    with pytest.raises(RuntimeError, match="Conflicting hashed release bundle"):
+        sync_data_to_r2(data_dir, bucket=DEFAULT_R2_BUCKET, client=client, dry_run=True)
