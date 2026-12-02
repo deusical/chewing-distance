@@ -61,7 +61,8 @@ new sidecar when restoring that older release.
 The v3 build also writes `catalog.json` and its immutable `curves/` files from
 the index. The publisher uploads the curve files with the site objects and the
 catalog with the mutable metadata, and refuses a release that drops a published
-catalog.
+catalog. The app reads `catalog.json` when it exists and `index.json` otherwise,
+so when restoring a release that predates the catalog, delete `catalog.json` too.
 
 Verify the public index, collection/metric files and representative hashed graph
 and POI URLs; smoke-test the app. Record results and allow for cache propagation.
