@@ -105,7 +105,7 @@ export function assertJsonResponse(res: Response, label: string): void {
   const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   if (contentType.includes('text/html')) {
     throw new Error(
-      `${label} returned HTML instead of JSON — campus data file may be missing.`,
+      `${label} returned HTML instead of JSON — the data file may be missing.`,
     );
   }
 }
@@ -311,10 +311,17 @@ export async function fetchSiteIndex(): Promise<SiteIndexResponse> {
   inflightIndex = fetch(`${DATA_BASE}/index.json`)
     .then(async (res) => {
       if (!res.ok) {
-        throw new Error(`Failed to load campus index (${res.status})`);
+        throw new Error(`Failed to load place index (${res.status})`);
       }
-      assertJsonResponse(res, 'Campus index');
+      assertJsonResponse(res, 'Place index');
       const json = (await res.json()) as SiteIndexResponse;
+      if (!json || !Array.isArray(json.sites) || json.count !== json.sites.length ||
+          typeof json.schema_version !== 'string' || !Number.isFinite(json.walk_speed_mps) || json.walk_speed_mps <= 0 ||
+          json.sites.some(site => !site || typeof site.id !== 'string' || !site.id ||
+            typeof site.name !== 'string' || typeof site.short_name !== 'string' ||
+            !Number.isFinite(site.lat) || !Number.isFinite(site.lon) || !Number.isFinite(site.indie_pct_10m))) {
+        throw new Error('Place index is not a valid catalog');
+      }
       cachedIndex = json;
       return json;
     })
@@ -344,10 +351,16 @@ export async function fetchCollections(
       }
       assertJsonResponse(res, 'Collections');
       const json = (await res.json()) as Partial<CollectionsManifest>;
-      if (!json || !Array.isArray(json.collections)) {
+      if (!json || typeof json.schema_version !== 'string' || !Array.isArray(json.collections) || !json.collections.length || json.collections.some(col =>
+        !col || typeof col.id !== 'string' || typeof col.name !== 'string' ||
+        !Array.isArray(col.site_ids) || col.site_ids.some(id => typeof id !== 'string') ||
+        (col.slices !== undefined && (!Array.isArray(col.slices) || col.slices.some(slice =>
+          !slice || typeof slice.id !== 'string' || !Array.isArray(slice.site_ids) ||
+          slice.site_ids.some(id => typeof id !== 'string')))))) {
         throw new Error('Collections file is not a valid manifest');
       }
-      const resolved = json as CollectionsManifest;
+      const resolved: CollectionsManifest = { ...json, schema_version: json.schema_version,
+        collections: json.collections.map(col => ({ ...col, slices: col.slices ?? [] })) };
       if (baseUrl === DATA_BASE) cachedCollections = resolved;
       return resolved;
     })
@@ -374,16 +387,17 @@ export async function fetchGroupMetrics(
   const req = fetch(`${cleanBase}/metrics_groups.json`)
     .then(async (res) => {
       if (!isJsonResponse(res)) {
-        if (baseUrl === DATA_BASE) cachedGroupMetrics = EMPTY_GROUP_METRICS;
         return EMPTY_GROUP_METRICS;
       }
       const raw = await res.json();
       const merged = normalizeGroupMetricsPayload(raw, undefined, true);
+      // Explicit zero cells still populate groups. No parsed cells is unavailable,
+      // so a malformed/empty response cannot permanently poison the cache.
+      if (!merged.populatedGroups.size) return EMPTY_GROUP_METRICS;
       if (baseUrl === DATA_BASE) cachedGroupMetrics = merged;
       return merged;
     })
     .catch(() => {
-      if (baseUrl === DATA_BASE) cachedGroupMetrics = EMPTY_GROUP_METRICS;
       return EMPTY_GROUP_METRICS;
     })
     .finally(() => {

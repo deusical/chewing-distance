@@ -6,6 +6,7 @@ import { RequirementsPanel, CustomColumnsPanel } from './RequirementsPanel';
 import { buildAnalyticsCsv, downloadAnalyticsCsv, customMetricColumnLabel, evaluateRequirements, formatAnalyticalValue, requirementQuery, type Requirement, type CustomMetricColumn } from '../utils/analyticalWorkspace';
 import { measurementQuery, formatQueryValue, formatQueryResult, lowerIsBetter, type MetricQuery, type PrimaryMeasurement } from '../utils/metricEngine';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
+import { hasPublishedDomains } from '../utils/domainCoverage';
 import { buildRankingRows, getRankingReferenceColumns, sortRankingRows, summarizeRankingRows } from '../utils/rankingsModel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -61,7 +62,9 @@ import {
 } from '../utils/metrics';
 import {
   getLensDescriptor,
+  getGroupByPath,
   getTypeByPath,
+  lensTokens,
   normalizeLens,
 } from '../utils/taxonomy';
 import { LensPicker } from './LensPicker';
@@ -83,6 +86,8 @@ export interface RankingsViewProps {
   sites: SiteSummary[];
   collections?: CollectionsManifest;
   groupMetrics?: NormalizedGroupMetrics | null;
+  groupStatus?: 'loading' | 'ready' | 'unavailable';
+  onRetryGroupMetrics?: () => void;
   theme: ThemeMode;
   compareIds: string[];
   collection?: CollectionId;
@@ -133,6 +138,8 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   sites,
   collections = EMPTY_COLLECTIONS,
   groupMetrics = null,
+  groupStatus,
+  onRetryGroupMetrics,
   theme,
   compareIds,
   collection: collectionProp,
@@ -484,6 +491,21 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const typeStatuses = activeQueries.map(q => getLensDataStatus(q.lens, groupMetrics));
   const typeLoading = scopedSites.length > 0 && typeStatuses.includes('loading');
   const typeUnavailable = scopedSites.length > 0 && typeStatuses.includes('unavailable');
+  const groupNeeded = useMemo(() => groupStatus !== 'ready' && groupStatus !== undefined && activeQueries.some(q => {
+    if (q.measure === 'nearest' || q.measure === 'time_to_count') return false;
+    const endpoints: MetricQuery[] = [{ ...q, measure: 'count', origin: q.measure === 'ratio' ? 'boundary' : q.origin }];
+    if (q.measure === 'ratio') endpoints.push({ ...q, measure: 'count', origin: 'point' });
+    if (q.measure === 'gain') endpoints.push({ ...q, measure: 'count', minutes: q.fromMinutes ?? 0 });
+    const hasGroup = lensTokens(q.lens).some(token => !!getGroupByPath(token));
+    return endpoints.some(endpoint => {
+      const groupCell = endpoint.minutes === 10 || (endpoint.origin === 'boundary' && (endpoint.minutes === 15 || endpoint.minutes === 12.5));
+      if (!groupCell || (!hasGroup && endpoint.minutes !== 12.5)) return false;
+      return scopedSites.some(site => hasPublishedDomains(site, q.lens) &&
+        endpoint.minutes <= (site.valid_until_min ?? 25) && evaluate(site, endpoint).status === 'unavailable');
+    });
+  }), [groupStatus, activeQueries, scopedSites, evaluate]);
+  const groupLoading = groupNeeded && groupStatus === 'loading';
+  const groupUnavailable = groupNeeded && groupStatus === 'unavailable';
   const requirementSummary = useMemo(() => {
     const summary = {pass:0,fail:0,unavailable:0};
     for (const r of requirementResults.values()) summary[r.status]++;
@@ -495,12 +517,12 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const selectedSite = filteredSites.find((s) => s.id === selectedSiteId);
   const activeSiteId = selectedSite?.id ?? null;
   useEffect(() => {
-    const loading = arrivalLoading || typeLoading;
+    const loading = arrivalLoading || typeLoading || groupLoading;
     if (selectedSiteId && !activeSiteId && (!scopedSites.some(s => s.id === selectedSiteId) || !loading)) {
       setSelectedSiteId(null);
       setRowReveal(null);
     }
-  }, [activeSiteId, selectedSiteId, setSelectedSiteId, scopedSites, arrivalLoading, typeLoading]);
+  }, [activeSiteId, selectedSiteId, setSelectedSiteId, scopedSites, arrivalLoading, typeLoading, groupLoading]);
 
   const selectFromVisualization = useCallback((id: string | null) => {
     setSelectedSiteId(id);
@@ -920,7 +942,11 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
           </section>
         ) : (
           <>
-            {(arrivalLoading || typeLoading) && <div className="metric-data-notice" role="status"><Loader2 size={13} className="spin" /> Loading additional measurements. Known values remain available.</div>}
+            {(arrivalLoading || typeLoading || groupLoading) && <div className="metric-data-notice" role="status"><Loader2 size={13} className="spin" /> Loading additional measurements. Known values remain available.</div>}
+            {groupUnavailable && <div className="metric-data-notice" role="status">
+              <Info size={13} /> Category breakdowns could not be loaded. Some measurements may be unavailable.
+              {onRetryGroupMetrics && <Button onClick={onRetryGroupMetrics}>Retry category data</Button>}
+            </div>}
             {arrivalUnavailable && <div className="metric-data-notice" role="status">
               <Info size={13} /> {groupMetrics?.arrivalMetrics?.reason === 'not_published' ? 'Detailed arrival data is not published for this release.' : 'Detailed arrival data could not be loaded.'} Available measurements remain exact; time measurements may use whole-minute resolution. Unavailable values are shown as —.
               {groupMetrics?.arrivalMetrics?.reason !== 'not_published' && onLoadArrivalMetrics && <Button onClick={onLoadArrivalMetrics}>Retry arrival data</Button>}

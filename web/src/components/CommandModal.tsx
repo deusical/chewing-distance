@@ -196,8 +196,9 @@ export const CommandModal: React.FC<CommandModalProps> = ({
       buckets.set(colId, []);
     }
     for (const item of filtered) {
-      const target = buckets.get(item.colId) ?? buckets.get(DEFAULT_COLLECTION_ID)!;
-      target.push(item);
+      const colId = buckets.has(item.colId) ? item.colId : buckets.has(DEFAULT_COLLECTION_ID) ? DEFAULT_COLLECTION_ID : item.colId;
+      if (!buckets.has(colId)) buckets.set(colId, []);
+      buckets.get(colId)!.push(item);
     }
 
     const flat: RankedSiteEntry[] = [];
@@ -207,8 +208,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
       rows: { item: RankedSiteEntry; flatIdx: number }[];
     }[] = [];
 
-    for (const colId of order) {
-      const groupItems = buckets.get(colId) ?? [];
+    for (const [colId, groupItems] of buckets) {
       if (groupItems.length === 0) continue;
       const rows = groupItems.map((item) => {
         const flatIdx = flat.length;
