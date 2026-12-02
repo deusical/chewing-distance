@@ -5,6 +5,7 @@ import {
   EMPTY_GROUP_METRICS,
   fetchCollections,
   fetchGroupMetrics,
+  fetchSiteIndex,
   fetchSiteBundle,
   getCachedSite,
   normalizeGroupMetricsPayload,
@@ -454,6 +455,35 @@ describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
 });
 
 describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', () => {
+  it('does not cache invalid indexes or failed requests, but caches successful retries', async () => {
+    const valid = { schema_version: '3.0', count: 1, walk_speed_mps: 1.35, sites: [MOCK_V3_SUMMARY] };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('Unavailable', { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse({ ...valid, sites: {} }))
+      .mockResolvedValueOnce(jsonResponse({ ...valid, sites: [null] }))
+      .mockResolvedValueOnce(jsonResponse(valid));
+    globalThis.fetch = fetch;
+    await expect(fetchSiteIndex()).rejects.toThrow('503');
+    await expect(fetchSiteIndex()).rejects.toThrow('valid catalog');
+    await expect(fetchSiteIndex()).rejects.toThrow('valid catalog');
+    expect(await fetchSiteIndex()).toEqual(valid);
+    expect(await fetchSiteIndex()).toEqual(valid);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('retries failed group metrics without clearing successfully loaded data', async () => {
+    const raw = { groups: { mock_v3: { 'food.coffee': [2, 1, 3, 2] } } };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('Unavailable', { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse(raw));
+    globalThis.fetch = fetch;
+    expect(await fetchGroupMetrics()).toBe(EMPTY_GROUP_METRICS);
+    const recovered = await fetchGroupMetrics();
+    expect(recovered.bySite.mock_v3['food.coffee']).toMatchObject({ border_10m: 2, point_10m: 1 });
+    expect(await fetchGroupMetrics()).toBe(recovered);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('parses the site-major `build-v3` metrics_groups.json shape and the group-major shape', () => {
     // Exact shape written by pipeline `build_v3_split_release`.
     const siteMajor = normalizeGroupMetricsPayload({
@@ -493,6 +523,9 @@ describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', (
       throw new Error('Network offline');
     });
     await expect(fetchCollections(url)).rejects.toThrow('Network offline');
+
+    mock(async () => jsonResponse({ collections: [null] }));
+    await expect(fetchCollections(url)).rejects.toThrow('valid manifest');
 
     const manifest: CollectionsManifest = { schema_version: '3.0-custom', collections: [] };
     mock(async () => jsonResponse(manifest));

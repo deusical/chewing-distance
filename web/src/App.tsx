@@ -1,7 +1,7 @@
 import { lowerIsBetter, measurementQuery } from './utils/metricEngine';
 import { fetchArrivalMetrics } from './services/arrivalMetricsLoader';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { CatalogStatus, MissingPlace } from './components/CatalogStatus';
 import { DEFAULT_WALK_MPS } from './engine/router';
 import { CommandModal } from './components/CommandModal';
 import { CompareView } from './components/CompareView';
@@ -56,6 +56,9 @@ function loadInitialTheme(): ThemeMode {
 export const App: React.FC = () => {
   const [indexData, setIndexData] = useState<SiteIndexResponse | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [groupAttempt, setGroupAttempt] = useState(0);
+  const [groupStatus, setGroupStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [collections, setCollections] = useState<CollectionsManifest>(() =>
     getInitialCollections(),
   );
@@ -87,21 +90,41 @@ export const App: React.FC = () => {
 
   // Load the published site index and collections; the app needs both.
   useEffect(() => {
+    let active = true;
     Promise.all([fetchSiteIndex(), fetchCollections()])
       .then(([index, cols]) => {
+        if (!active) return;
         setCollections(cols);
         setIndexData(index);
       })
-      .catch((err: unknown) =>
-        setIndexError(
-          err instanceof Error ? err.message : 'Failed to load site data',
-        ),
-      );
+      .catch((err: unknown) => {
+        if (active) setIndexError(
+          err instanceof Error && err.message ? err.message : 'Failed to load site data',
+        );
+      });
+    return () => { active = false; };
+  }, [catalogAttempt]);
 
-    fetchGroupMetrics().then((gm) =>
-      setGroupMetrics((prev) => ({ ...gm, typeMetrics: prev.typeMetrics, arrivalMetrics: prev.arrivalMetrics })),
-    );
+  const retryCatalog = useCallback(() => {
+    setIndexError(null);
+    setGroupStatus('loading');
+    setCatalogAttempt(attempt => attempt + 1);
   }, []);
+
+  const retryGroups = useCallback(() => {
+    setGroupStatus('loading');
+    setGroupAttempt(attempt => attempt + 1);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchGroupMetrics().then((gm) => {
+      if (!active) return;
+      setGroupMetrics((prev) => ({ ...gm, typeMetrics: prev.typeMetrics, arrivalMetrics: prev.arrivalMetrics }));
+      setGroupStatus(gm.fromRemote ? 'ready' : 'unavailable');
+    });
+    return () => { active = false; };
+  }, [groupAttempt, catalogAttempt]);
 
   // metrics_types.json (~72 KB gzip) is only needed once a selection contains a leaf type and
   // a national view (Rankings, Compare, or the command palette's campus counts) is showing it.
@@ -200,6 +223,7 @@ export const App: React.FC = () => {
 
   // Global Ctrl+K / Cmd+K / `/` shortcut for quick campus jump modal
   useEffect(() => {
+    if (!indexData) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -215,11 +239,11 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cmdOpen]);
+  }, [cmdOpen, indexData]);
 
   const currentSiteSummary = useMemo(
-    () => sites.find((s) => s.id === urlState.siteId),
-    [sites, urlState.siteId],
+    () => sites.find((s) => s.id === resolveAvailableSiteId(urlState.siteId, availableSiteIds)),
+    [sites, urlState.siteId, availableSiteIds],
   );
 
   // Keep document title informative across views, collections & lenses
@@ -236,7 +260,7 @@ export const App: React.FC = () => {
     } else if (currentSiteSummary) {
       document.title = `${currentSiteSummary.short_name} — Chewing Distance`;
     } else {
-      document.title = 'Chewing Distance — Walkable Campus Explorer';
+      document.title = 'Chewing Distance — Walking Access Explorer';
     }
   }, [urlState.view, urlState.collection, urlState.lens, currentSiteSummary]);
 
@@ -319,6 +343,7 @@ export const App: React.FC = () => {
         view={urlState.view}
         onChangeView={(view) => setUrlState((s) => ({ ...s, view }))}
         campusCount={sites.length}
+        placesReady={indexData !== null}
         compareCount={urlState.compareIds.length}
         theme={theme}
         onToggleTheme={() =>
@@ -346,31 +371,10 @@ export const App: React.FC = () => {
       </div>
 
       <div className="app-body">
-        {indexError ? (
-          <div
-            style={{
-              padding: 32,
-              textAlign: 'center',
-              color: 'var(--fence-color)',
-            }}
-          >
-            {indexError}
-          </div>
-        ) : !indexData ? (
-          <div
-            style={{
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              color: 'var(--muted)',
-              fontSize: 14,
-            }}
-          >
-            <Loader2 size={18} />
-            <span>Loading national campus walkability index...</span>
-          </div>
+        {!indexData ? (
+          <CatalogStatus error={indexError} onRetry={retryCatalog} />
+        ) : urlState.view === 'map' && !currentSiteSummary ? (
+          <MissingPlace onFind={() => setCmdOpen(true)} onRankings={() => setUrlState(s => ({ ...s, view: 'rankings' }))} />
         ) : urlState.view === 'map' ? (
           <ExplorerView
             siteId={urlState.siteId}
@@ -422,6 +426,8 @@ export const App: React.FC = () => {
             sites={sites}
             collections={collections}
             groupMetrics={groupMetrics}
+            groupStatus={groupStatus}
+            onRetryGroupMetrics={retryGroups}
             theme={theme}
             compareIds={urlState.compareIds}
             collection={urlState.collection}

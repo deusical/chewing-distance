@@ -16,6 +16,7 @@ interface TopNavProps {
   view: AppView;
   onChangeView: (view: AppView) => void;
   campusCount: number;
+  placesReady: boolean;
   compareCount: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -46,6 +47,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   view,
   onChangeView,
   campusCount,
+  placesReady,
   compareCount,
   theme,
   onToggleTheme,
@@ -114,7 +116,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <MapPin size={14} aria-hidden="true" />
           <span className="tab-label-full">Explorer</span>
           <span className="tab-label-short" aria-hidden="true">
-            Explore
+            Explorer
           </span>
         </button>
         <button
@@ -140,10 +142,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={() => onChangeView('compare')}
         >
           <GitCompareArrows size={14} aria-hidden="true" />
-          <span className="tab-label-full">Compare</span>
-          <span className="tab-label-short" aria-hidden="true">
-            Compare
-          </span>
+          <span>Compare</span>
           <span className="tab-count">
             {compareCount}/{MAX_COMPARE_SITES}
           </span>
@@ -155,9 +154,10 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           className="cmd-trigger"
           onClick={onOpenCommandModal}
+          disabled={!placesReady}
           aria-label="Find a place… Ctrl K"
           aria-keyshortcuts="Control+K"
-          title="Find a place (Ctrl+K or /)"
+          title={placesReady ? 'Find a place (Ctrl+K or /)' : 'Search is available when places have loaded'}
         >
           <Search size={14} />
           <span className="cmd-label">Find a place…</span>

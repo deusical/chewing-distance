@@ -55,6 +55,39 @@ input:focus-visible,
   overflow: hidden;
 }
 
+.catalog-status-layout {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  padding: 16px;
+}
+
+.catalog-status-panel {
+  width: min(100%, 390px);
+  margin: auto;
+  padding: 24px;
+  align-items: center;
+  text-align: center;
+}
+
+.catalog-status-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.catalog-status-message svg { color: var(--accent-text); }
+.catalog-status-message h1 { font-size: 18px; color: var(--text); margin: 0; }
+.catalog-status-message p { margin: 0; }
+.catalog-status-detail { color: var(--muted); font-size: 12px; }
+.catalog-status-panel .ui-button { min-height: 40px; font-size: 13px; }
+.catalog-status-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+
 /* Top Navigation Bar */
 .top-nav {
   height: 52px;
@@ -158,9 +191,14 @@ input:focus-visible,
   transition: border-color 120ms, color 120ms;
 }
 
-.cmd-trigger:hover {
+.cmd-trigger:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.cmd-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .kbd-pill {
