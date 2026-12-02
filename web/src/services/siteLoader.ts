@@ -267,6 +267,8 @@ const DATA_BASE = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
 
 let cachedIndex: SiteIndexResponse | null = null;
 let inflightIndex: Promise<SiteIndexResponse> | null = null;
+const loadedCurves = new Set<string>();
+const inflightCurves = new Map<string, Promise<void>>();
 
 let cachedCollections: CollectionsManifest | null = null;
 let inflightCollections: Promise<CollectionsManifest> | null = null;
@@ -292,6 +294,8 @@ export function __resetSiteLoaderCachesForTests(
 ): void {
   cachedIndex = mockIndex;
   inflightIndex = null;
+  loadedCurves.clear();
+  inflightCurves.clear();
   cachedCollections = null;
   inflightCollections = null;
   cachedGroupMetrics = null;
@@ -304,24 +308,38 @@ export function __resetSiteLoaderCachesForTests(
   inflightDomainShards.clear();
 }
 
+async function readPlaceList(path: string): Promise<SiteIndexResponse | null> {
+  const res = await fetch(`${DATA_BASE}/${path}`);
+  // Releases before catalog.json have only the full index.
+  if (res.status === 404 && path === 'catalog.json') return null;
+  if (!res.ok) {
+    throw new Error(`Failed to load place index (${res.status})`);
+  }
+  assertJsonResponse(res, 'Place index');
+  const json = (await res.json()) as SiteIndexResponse;
+  if (!json || !Array.isArray(json.sites) || json.count !== json.sites.length ||
+      typeof json.schema_version !== 'string' || !Number.isFinite(json.walk_speed_mps) || json.walk_speed_mps <= 0 ||
+      (path === 'catalog.json' && (!json.curves || typeof json.curves !== 'object' || Array.isArray(json.curves))) ||
+      json.sites.some(site => !site || typeof site.id !== 'string' || !site.id ||
+        typeof site.name !== 'string' || typeof site.short_name !== 'string' ||
+        !Number.isFinite(site.lat) || !Number.isFinite(site.lon) || !Number.isFinite(site.indie_pct_10m))) {
+    throw new Error('Place index is not a valid catalog');
+  }
+  return json;
+}
+
+/**
+ * Loads `catalog.json` (places without reachability curves), or the full
+ * `index.json` when the release has no catalog. Curves for a catalog are
+ * loaded per collection with `fetchCurves`.
+ */
 export async function fetchSiteIndex(): Promise<SiteIndexResponse> {
   if (cachedIndex) return cachedIndex;
   if (inflightIndex) return inflightIndex;
 
-  inflightIndex = fetch(`${DATA_BASE}/index.json`)
-    .then(async (res) => {
-      if (!res.ok) {
-        throw new Error(`Failed to load place index (${res.status})`);
-      }
-      assertJsonResponse(res, 'Place index');
-      const json = (await res.json()) as SiteIndexResponse;
-      if (!json || !Array.isArray(json.sites) || json.count !== json.sites.length ||
-          typeof json.schema_version !== 'string' || !Number.isFinite(json.walk_speed_mps) || json.walk_speed_mps <= 0 ||
-          json.sites.some(site => !site || typeof site.id !== 'string' || !site.id ||
-            typeof site.name !== 'string' || typeof site.short_name !== 'string' ||
-            !Number.isFinite(site.lat) || !Number.isFinite(site.lon) || !Number.isFinite(site.indie_pct_10m))) {
-        throw new Error('Place index is not a valid catalog');
-      }
+  inflightIndex = readPlaceList('catalog.json')
+    .then(async (catalog) => {
+      const json = catalog ?? (await readPlaceList('index.json'))!;
       cachedIndex = json;
       return json;
     })
@@ -330,6 +348,55 @@ export async function fetchSiteIndex(): Promise<SiteIndexResponse> {
     });
 
   return inflightIndex;
+}
+
+/** Curve-file collections that are not loaded yet, optionally only those holding `siteIds`. */
+export function pendingCurveCollections(siteIds?: Iterable<string>): string[] {
+  const files = cachedIndex?.curves;
+  if (!files) return [];
+  let wanted: Set<string> | null = null;
+  if (siteIds) {
+    const ids = new Set(siteIds);
+    wanted = new Set(cachedIndex!.sites.filter(s => ids.has(s.id)).map(s => String(s.collection ?? '')));
+  }
+  return Object.keys(files).filter(c => !loadedCurves.has(c) && (!wanted || wanted.has(c)));
+}
+
+function loadCurveFile(collection: string, digest: string): Promise<void> {
+  const existing = inflightCurves.get(collection);
+  if (existing) return existing;
+  const req = fetch(`${DATA_BASE}/curves/${encodeURIComponent(collection)}.${encodeURIComponent(digest)}.json`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`Failed to load measurements for ${collection} (${res.status})`);
+      assertJsonResponse(res, 'Place measurements');
+      const json = (await res.json()) as { collection?: unknown; sites?: unknown };
+      if (!json || json.collection !== collection || !json.sites || typeof json.sites !== 'object' || Array.isArray(json.sites)) {
+        throw new Error(`Measurements for ${collection} are invalid`);
+      }
+      const curves = json.sites as Record<string, Partial<SiteSummary>>;
+      if (!cachedIndex || cachedIndex.curves?.[collection] !== digest) return;
+      cachedIndex = {
+        ...cachedIndex,
+        sites: cachedIndex.sites.map(site => (curves[site.id] ? { ...site, ...curves[site.id] } : site)),
+      };
+      loadedCurves.add(collection);
+    })
+    .finally(() => {
+      inflightCurves.delete(collection);
+    });
+  inflightCurves.set(collection, req);
+  return req;
+}
+
+/** Loads and merges the given collections' curve files; resolves to the updated index. */
+export async function fetchCurves(collections: Iterable<string>): Promise<SiteIndexResponse> {
+  const files = cachedIndex?.curves ?? {};
+  await Promise.all(
+    [...new Set(collections)]
+      .filter(c => files[c] && !loadedCurves.has(c))
+      .map(c => loadCurveFile(c, files[c])),
+  );
+  return cachedIndex!;
 }
 
 export function getInitialCollections(): CollectionsManifest {

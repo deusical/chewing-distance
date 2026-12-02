@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './support/test';
 
-const indexPath = '**/__fixture_data/index.json';
+const indexPath = '**/__fixture_data/catalog.json';
 const collectionsPath = '**/__fixture_data/collections.json';
 
 test('loading and retry preserve the requested view and do not offer false search results', async ({ page }) => {
@@ -109,4 +109,20 @@ test('category data failure is contextual and can be retried', async ({ page }) 
   await expect(metric).toHaveText('0');
   await expect(retry).toHaveCount(0);
   expect(requests).toBe(3);
+});
+
+test('a release without a catalog loads places and curves from the full index', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/__fixture_data/') && !path.includes('/sites/')) requested.push(path.split('/__fixture_data/')[1]);
+  });
+  await page.route('**/__fixture_data/catalog.json', route => route.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' }));
+  await page.goto('/?view=compare&compare=fixture_positive,fixture_zero');
+  // These milestone counts come from the precomputed curves.
+  const positive = page.locator('.compare-milestones-table tbody tr')
+    .filter({ has: page.getByRole('rowheader', { name: 'Fixture Positive', exact: true }) }).locator('.ms-val');
+  await expect(positive).toHaveText(Array(5).fill('2'));
+  expect(requested).toContain('index.json');
+  expect(requested.some(path => path.startsWith('curves/'))).toBe(false);
 });

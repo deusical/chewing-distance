@@ -45,7 +45,7 @@ test('route selection follows the current Explorer results and resets directory 
 });
 
 test('missing destination coverage is unavailable, not a zero count or stale result', async ({ page }) => {
-  await page.route('**/__fixture_data/index.json', async (route) => {
+  await page.route('**/__fixture_data/catalog.json', async (route) => {
     const response = await route.fetch();
     const index = await response.json();
     index.sites.find((s: { id: string }) => s.id === 'fixture_positive').valid_until_min = 5;
@@ -73,7 +73,7 @@ test('missing destination coverage is unavailable, not a zero count or stale res
 
 test('omitted zero domains retain valid Explorer and Rankings results for All types', async ({ page }) => {
   const omitted = ['grocery', 'health', 'transit', 'third_places', 'fitness', 'essentials'];
-  await page.route('**/__fixture_data/index.json', async route => {
+  await page.route('**/__fixture_data/catalog.json', async route => {
     const response = await route.fetch();
     const index = await response.json();
     const site = index.sites.find((s: { id: string }) => s.id === 'fixture_positive');

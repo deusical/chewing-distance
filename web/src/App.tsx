@@ -10,12 +10,14 @@ import { RankingsView } from './components/RankingsView';
 import { TopNav } from './components/TopNav';
 import {
   fetchCollections,
+  fetchCurves,
   fetchGroupMetrics,
   fetchSiteIndex,
   fetchTypeMetrics,
   getInitialCollections,
   getInitialGroupMetrics,
   getInitialTypeMetrics,
+  pendingCurveCollections,
 } from './services/siteLoader';
 import {
   getCollectionProfile,
@@ -88,14 +90,28 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
-  // Load the published site index and collections; the app needs both.
+  // Load the published site index and collections; the app needs both. A catalog
+  // release first loads curves for the places this URL shows, then the rest.
+  const urlStateRef = useRef(urlState);
+  urlStateRef.current = urlState;
   useEffect(() => {
     let active = true;
     Promise.all([fetchSiteIndex(), fetchCollections()])
-      .then(([index, cols]) => {
+      .then(async ([index, cols]) => {
+        const s = urlStateRef.current;
+        const shown = new Set([s.siteId, s.rankingsSelectedSite ?? '', ...s.compareIds]);
+        for (const site of index.sites) {
+          if (site.collection === s.collection || site.collections?.includes(s.collection)) shown.add(site.id);
+        }
+        const ready = await fetchCurves(pendingCurveCollections(shown));
         if (!active) return;
         setCollections(cols);
-        setIndexData(index);
+        setIndexData(ready);
+        for (const collection of pendingCurveCollections()) {
+          fetchCurves([collection])
+            .then(next => { if (active) setIndexData(next); })
+            .catch(() => { /* Those places show unavailable measurements until reload. */ });
+        }
       })
       .catch((err: unknown) => {
         if (active) setIndexError(

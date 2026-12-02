@@ -4,11 +4,13 @@ import {
   assertJsonResponse,
   EMPTY_GROUP_METRICS,
   fetchCollections,
+  fetchCurves,
   fetchGroupMetrics,
   fetchSiteIndex,
   fetchSiteBundle,
   getCachedSite,
   normalizeGroupMetricsPayload,
+  pendingCurveCollections,
   resolveDataBaseUrl,
   resolveSiteBundleUrl,
   resolveSiteDomainPoisUrl,
@@ -456,7 +458,7 @@ describe('fetchSiteBundle v3.0 Split-Bundle Lazy Loader', () => {
 
 describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', () => {
   it('does not cache invalid indexes or failed requests, but caches successful retries', async () => {
-    const valid = { schema_version: '3.0', count: 1, walk_speed_mps: 1.35, sites: [MOCK_V3_SUMMARY] };
+    const valid = { schema_version: '3.0', count: 1, walk_speed_mps: 1.35, curves: {}, sites: [MOCK_V3_SUMMARY] };
     const fetch = vi.fn()
       .mockResolvedValueOnce(new Response('Unavailable', { status: 503 }))
       .mockResolvedValueOnce(jsonResponse({ ...valid, sites: {} }))
@@ -633,5 +635,77 @@ describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', (
     expect(overridden.populatedGroups.has('transit.rail')).toBe(true);
     // Base object was not mutated
     expect(base.bySite.uc_berkeley['food.boba'].border_10m).toBe(32);
+  });
+});
+
+describe('catalog and per-collection curves', () => {
+  const curve = Array.from({ length: 26 }, (_, minute) => minute);
+  const row = (id: string, collection: string): SiteSummary => {
+    const site: Partial<SiteSummary> = { ...MOCK_V3_SUMMARY, id, collection };
+    delete site.curve_border_broad_0_25;
+    delete site.curve_point_broad_0_25;
+    delete site.curve_border_strict_0_25;
+    delete site.curve_point_strict_0_25;
+    delete site.domain_curves_border;
+    delete site.domain_curves_point;
+    return site as SiteSummary;
+  };
+  const catalog = {
+    schema_version: '3.0', count: 3, walk_speed_mps: 1.35,
+    curves: { universities: 'aaaa1111', hospitals: 'bbbb2222' },
+    sites: [row('u1', 'universities'), row('h1', 'hospitals'), row('u2', 'universities')],
+  };
+  const part = (collection: string, ids: string[]) => ({
+    schema_version: '3.0', collection,
+    sites: Object.fromEntries(ids.map(id => [id, { curve_border_broad_0_25: curve, domain_curves_border: { food: curve } }])),
+  });
+
+  it('falls back to the full index only when the catalog is not published', async () => {
+    const full = { schema_version: '3.0', count: 1, walk_speed_mps: 1.35, sites: [MOCK_V3_SUMMARY] };
+    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/catalog.json') ? new Response('Not found', { status: 404 }) : jsonResponse(full));
+    globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
+    expect(await fetchSiteIndex()).toEqual(full);
+    expect(pendingCurveCollections()).toEqual([]);
+    expect(fetch.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual(['catalog.json', 'index.json']);
+  });
+
+  it('loads curves for the requested places once and merges them into the index', async () => {
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/catalog.json')) return jsonResponse(catalog);
+      if (url.endsWith('/curves/universities.aaaa1111.json')) return jsonResponse(part('universities', ['u1', 'u2']));
+      if (url.endsWith('/curves/hospitals.bbbb2222.json')) return jsonResponse(part('hospitals', ['h1']));
+      return new Response('Not found', { status: 404 });
+    });
+    globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
+    const index = await fetchSiteIndex();
+    expect(index.sites[0].curve_border_broad_0_25).toBeUndefined();
+    expect(pendingCurveCollections(['u2'])).toEqual(['universities']);
+
+    const [first, second] = await Promise.all([fetchCurves(['universities']), fetchCurves(['universities'])]);
+    expect(second).toBe(first);
+    expect(first.sites.find(s => s.id === 'u2')?.curve_border_broad_0_25).toEqual(curve);
+    expect(first.sites.find(s => s.id === 'u2')?.name).toBe(MOCK_V3_SUMMARY.name);
+    expect(first.sites.find(s => s.id === 'h1')?.curve_border_broad_0_25).toBeUndefined();
+    expect(pendingCurveCollections()).toEqual(['hospitals']);
+
+    const all = await fetchCurves(pendingCurveCollections());
+    expect(all.sites.every(s => s.domain_curves_border?.food?.length === 26)).toBe(true);
+    expect(pendingCurveCollections()).toEqual([]);
+    await fetchCurves(['universities', 'hospitals']);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects invalid curve files and retries them later', async () => {
+    let body: unknown = part('hospitals', ['h1']);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/catalog.json') ? jsonResponse(catalog) : jsonResponse(body)) as unknown as typeof globalThis.fetch;
+    await fetchSiteIndex();
+    await expect(fetchCurves(['universities'])).rejects.toThrow('invalid');
+    expect(pendingCurveCollections()).toContain('universities');
+    body = part('universities', ['u1', 'u2']);
+    const index = await fetchCurves(['universities']);
+    expect(index.sites.find(s => s.id === 'u1')?.curve_border_broad_0_25).toEqual(curve);
   });
 });

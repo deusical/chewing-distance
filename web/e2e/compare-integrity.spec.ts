@@ -36,7 +36,7 @@ test('unpublished domains do not masquerade as empty precomputed curves', async 
 });
 
 test('omitted published zero domains and their types stay zero in curves and maps without a shard request', async ({ page }) => {
-  await page.route('**/__fixture_data/index.json', async (route) => {
+  await page.route('**/__fixture_data/catalog.json', async (route) => {
     const response = await route.fetch();
     const index = await response.json();
     for (const site of index.sites.filter((s: { id: string }) => ['fixture_positive', 'fixture_zero'].includes(s.id))) {
@@ -81,7 +81,7 @@ test('omitted published zero domains and their types stay zero in curves and map
 });
 
 test('coverage limit applies to curves, tooltip, best markers and maps', async ({ page }) => {
-  await page.route('**/__fixture_data/index.json', async (route) => {
+  await page.route('**/__fixture_data/catalog.json', async (route) => {
     const response = await route.fetch();
     const index = await response.json();
     index.sites.find((s: { id: string }) => s.id === 'fixture_positive').valid_until_min = 20;

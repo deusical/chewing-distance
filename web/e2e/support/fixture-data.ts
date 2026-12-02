@@ -125,6 +125,28 @@ export function fixtureData(root: string) {
     sites.push(summary);
   }
   put('index.json',{schema_version:'3.0',count:sites.length,walk_speed_mps:WALK_MPS,sites});
+  // Like the publisher: the catalog omits curves, which live in one file per primary collection.
+  const curveFields = ['curve_border_broad_0_25','curve_point_broad_0_25','curve_border_strict_0_25',
+    'curve_point_strict_0_25','domain_curves_border','domain_curves_point'] as const;
+  const partitions: Record<string, Record<string, Partial<SiteSummary>>> = {};
+  const catalogSites = sites.map(site => {
+    const row: Record<string, unknown> = {...site};
+    const curves: Partial<SiteSummary> = {};
+    for (const field of curveFields) {
+      if (field in row) Object.assign(curves, {[field]: row[field]});
+      delete row[field];
+    }
+    (partitions[String(site.collection)] ??= {})[site.id] = curves;
+    return row;
+  });
+  const curveHashes: Record<string,string> = {};
+  for (const [collection, part] of Object.entries(partitions)) {
+    const body = {schema_version:'3.0',collection,sites:part};
+    const digest = createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 8);
+    put(`curves/${collection}.${digest}.json`, body);
+    curveHashes[collection] = digest;
+  }
+  put('catalog.json',{schema_version:'3.0',count:sites.length,walk_speed_mps:WALK_MPS,curves:curveHashes,sites:catalogSites});
   const manifest = read('src/testing/collections.fixture.json') as CollectionsManifest;
   for (const c of manifest.collections) {
     c.site_ids = [
