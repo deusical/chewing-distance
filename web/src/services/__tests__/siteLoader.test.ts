@@ -475,13 +475,15 @@ describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', (
     const raw = { groups: { mock_v3: { 'food.coffee': [2, 1, 3, 2] } } };
     const fetch = vi.fn()
       .mockResolvedValueOnce(new Response('Unavailable', { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse({}))
       .mockResolvedValueOnce(jsonResponse(raw));
     globalThis.fetch = fetch;
+    expect(await fetchGroupMetrics()).toBe(EMPTY_GROUP_METRICS);
     expect(await fetchGroupMetrics()).toBe(EMPTY_GROUP_METRICS);
     const recovered = await fetchGroupMetrics();
     expect(recovered.bySite.mock_v3['food.coffee']).toMatchObject({ border_10m: 2, point_10m: 1 });
     expect(await fetchGroupMetrics()).toBe(recovered);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('parses the site-major `build-v3` metrics_groups.json shape and the group-major shape', () => {
@@ -527,8 +529,17 @@ describe('fetchCollections, fetchGroupMetrics & normalizeGroupMetricsPayload', (
     mock(async () => jsonResponse({ collections: [null] }));
     await expect(fetchCollections(url)).rejects.toThrow('valid manifest');
 
-    const manifest: CollectionsManifest = { schema_version: '3.0-custom', collections: [] };
+    mock(async () => jsonResponse({ schema_version: '1.0', collections: [] }));
+    await expect(fetchCollections(url)).rejects.toThrow('valid manifest');
+
+    const manifest: CollectionsManifest = { schema_version: '3.0-custom', collections: [{
+      id: 'fixture', name: 'Fixture collection', short_name: 'Fixture', description: '',
+      default_metric: 'border_10m_broad', denominator: 'none', count: 1, site_ids: ['mock_v3'], slices: [],
+    }] };
     mock(async () => jsonResponse(manifest));
+    expect(await fetchCollections(url)).toEqual(manifest);
+    const { slices, ...withoutSlices } = manifest.collections[0];
+    mock(async () => jsonResponse({ ...manifest, collections: [withoutSlices] }));
     expect(await fetchCollections(url)).toEqual(manifest);
   });
 

@@ -491,10 +491,19 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const typeStatuses = activeQueries.map(q => getLensDataStatus(q.lens, groupMetrics));
   const typeLoading = scopedSites.length > 0 && typeStatuses.includes('loading');
   const typeUnavailable = scopedSites.length > 0 && typeStatuses.includes('unavailable');
-  const groupNeeded = useMemo(() => groupStatus !== 'ready' && groupStatus !== undefined && activeQueries.some(q =>
-    (lensTokens(q.lens).some(token => !!getGroupByPath(token)) || q.minutes === 12.5 || q.fromMinutes === 12.5) &&
-    scopedSites.some(site => hasPublishedDomains(site, q.lens) && evaluate(site, q).status === 'unavailable')),
-  [groupStatus, activeQueries, scopedSites, evaluate]);
+  const groupNeeded = useMemo(() => groupStatus !== 'ready' && groupStatus !== undefined && activeQueries.some(q => {
+    if (q.measure === 'nearest' || q.measure === 'time_to_count') return false;
+    const endpoints: MetricQuery[] = [{ ...q, measure: 'count', origin: q.measure === 'ratio' ? 'boundary' : q.origin }];
+    if (q.measure === 'ratio') endpoints.push({ ...q, measure: 'count', origin: 'point' });
+    if (q.measure === 'gain') endpoints.push({ ...q, measure: 'count', minutes: q.fromMinutes ?? 0 });
+    const hasGroup = lensTokens(q.lens).some(token => !!getGroupByPath(token));
+    return endpoints.some(endpoint => {
+      const groupCell = endpoint.minutes === 10 || (endpoint.origin === 'boundary' && (endpoint.minutes === 15 || endpoint.minutes === 12.5));
+      if (!groupCell || (!hasGroup && endpoint.minutes !== 12.5)) return false;
+      return scopedSites.some(site => hasPublishedDomains(site, q.lens) &&
+        endpoint.minutes <= (site.valid_until_min ?? 25) && evaluate(site, endpoint).status === 'unavailable');
+    });
+  }), [groupStatus, activeQueries, scopedSites, evaluate]);
   const groupLoading = groupNeeded && groupStatus === 'loading';
   const groupUnavailable = groupNeeded && groupStatus === 'unavailable';
   const requirementSummary = useMemo(() => {

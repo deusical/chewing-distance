@@ -47,9 +47,14 @@ test('malformed catalog on narrow screen can recover without a page reload', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('cd_theme', 'light'));
   let requests = 0;
-  await page.route(collectionsPath, route => ++requests === 1
-    ? route.fulfill({ contentType: 'application/json', body: '{"collections":[null]}' })
-    : route.continue());
+  await page.route(collectionsPath, async route => {
+    if (++requests === 1) return route.fulfill({ contentType: 'application/json', body: '{"collections":[null]}' });
+    const response = await route.fetch();
+    const manifest = await response.json();
+    manifest.collections = manifest.collections.filter((col: { id: string }) => col.id === 'tech_campuses');
+    for (const col of manifest.collections) delete col.slices;
+    return route.fulfill({ response, json: manifest });
+  });
   await page.goto('/?view=rankings&col=tech_campuses');
   await expect(page.getByRole('alert')).toContainText('valid manifest');
   const retry = page.getByRole('button', { name: 'Retry loading places' });
@@ -61,6 +66,10 @@ test('malformed catalog on narrow screen can recover without a page reload', asy
   await expect(page.locator('.rankings-table-scroll tbody tr').filter({ hasText: 'Fixture Technology' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('col')).toBe('tech_campuses');
   expect(requests).toBe(2);
+  await page.getByRole('button', { name: 'Find a place' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Find a place' });
+  await dialog.getByRole('textbox', { name: 'Search places' }).fill('Fixture North');
+  await expect(dialog.getByText('Fixture North', { exact: true })).toBeVisible();
 });
 
 test('a missing place link offers discovery without fetching an unlisted bundle', async ({ page }) => {
@@ -82,16 +91,22 @@ test('a missing place link offers discovery without fetching an unlisted bundle'
 test('category data failure is contextual and can be retried', async ({ page }) => {
   let requests = 0;
   await page.route('**/metrics_arrivals.json', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
-  await page.route('**/metrics_groups.json', route => ++requests === 1
-    ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
-    : route.fulfill({ contentType: 'application/json', body: JSON.stringify({ groups: { fixture_positive: { 'food.coffee': [0, 0, 0, 0] } } }) }));
+  await page.route('**/metrics_groups.json', route => {
+    requests++;
+    if (requests === 1) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    if (requests === 2) return route.fulfill({ contentType: 'application/json', body: '{}' });
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ groups: { fixture_positive: { 'food.coffee': [0, 0, 0, 0] } } }) });
+  });
   await page.goto('/?view=rankings&col=universities&lens=food.coffee');
   const metric = page.locator('.rankings-table-scroll tbody tr').filter({ hasText: 'Fixture Positive' }).locator('td.col-primary-metric');
   const retry = page.getByRole('button', { name: 'Retry category data' });
   await expect(retry).toBeVisible();
   await expect(metric).toHaveText('—');
   await retry.click();
+  await expect(retry).toBeVisible();
+  await expect(metric).toHaveText('—');
+  await retry.click();
   await expect(metric).toHaveText('0');
   await expect(retry).toHaveCount(0);
-  expect(requests).toBe(2);
+  expect(requests).toBe(3);
 });

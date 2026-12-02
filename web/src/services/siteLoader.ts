@@ -351,7 +351,7 @@ export async function fetchCollections(
       }
       assertJsonResponse(res, 'Collections');
       const json = (await res.json()) as Partial<CollectionsManifest>;
-      if (!json || !Array.isArray(json.collections) || json.collections.some(col =>
+      if (!json || typeof json.schema_version !== 'string' || !Array.isArray(json.collections) || !json.collections.length || json.collections.some(col =>
         !col || typeof col.id !== 'string' || typeof col.name !== 'string' ||
         !Array.isArray(col.site_ids) || col.site_ids.some(id => typeof id !== 'string') ||
         (col.slices !== undefined && (!Array.isArray(col.slices) || col.slices.some(slice =>
@@ -359,7 +359,8 @@ export async function fetchCollections(
           slice.site_ids.some(id => typeof id !== 'string')))))) {
         throw new Error('Collections file is not a valid manifest');
       }
-      const resolved = json as CollectionsManifest;
+      const resolved: CollectionsManifest = { ...json, schema_version: json.schema_version,
+        collections: json.collections.map(col => ({ ...col, slices: col.slices ?? [] })) };
       if (baseUrl === DATA_BASE) cachedCollections = resolved;
       return resolved;
     })
@@ -390,6 +391,9 @@ export async function fetchGroupMetrics(
       }
       const raw = await res.json();
       const merged = normalizeGroupMetricsPayload(raw, undefined, true);
+      // Explicit zero cells still populate groups. No parsed cells is unavailable,
+      // so a malformed/empty response cannot permanently poison the cache.
+      if (!merged.populatedGroups.size) return EMPTY_GROUP_METRICS;
       if (baseUrl === DATA_BASE) cachedGroupMetrics = merged;
       return merged;
     })
