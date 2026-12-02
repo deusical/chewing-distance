@@ -98,6 +98,7 @@ Every exported dataset must pass `chewing_distance.validate`. The published rele
    - `ug_enrollment` is a positive integer or `None`. When it is an integer, `border_10m_per_1k == round(border_10m_broad * 1000 / ug_enrollment, 1)` and `point_10m_per_1k == round(point_10m_broad * 1000 / ug_enrollment, 1)`. When it is `None` (graduate-only schools, most non-school sites), both per-1k rates are `None`. `control` is a free string.
    - All four reachability arrays (`curve_border_broad_0_25`, `curve_point_broad_0_25`, `curve_border_strict_0_25`, `curve_point_strict_0_25`) contain exactly 26 integers (`0..25` minutes), are monotonically non-decreasing (`curve[t] <= curve[t+1]`), and satisfy `strict[t] <= broad[t]` at every minute `t`.
    - `border_barrier_lost == max(0, border_crow810_broad - border_10m_broad)` and `point_barrier_lost == max(0, point_crow810_broad - point_10m_broad)`.
+   - v3 releases also publish `catalog.json` (the index without curves) and `curves/<collection>.<hash>.json`. Each site's curves are in its primary collection's file only, and catalog plus curves must equal the index row for row.
 
 2. **Site bundles (legacy monolithic or v3 split graph and POI files)**:
    - Lossless compressed walkable graph: `nodes` holds `[lat, lon]` junction/endpoint coordinates; every edge `[u, v, dist_m, time_s, via_coords, is_steps?]` references valid 0-indexed endpoints `0 <= u, v < len(nodes)` with `u != v`, `dist_m >= 0`, `time_s >= 0`.

@@ -16,9 +16,6 @@ try:
     def _dump_json_compact(obj: Any) -> bytes:
         return orjson.dumps(obj, option=orjson.OPT_NON_STR_KEYS)
 
-    def _dump_json_indent2(obj: Any) -> bytes:
-        return orjson.dumps(obj, option=orjson.OPT_INDENT_2) + b"\n"
-
     def _load_json_bytes(data: bytes | str) -> Any:
         return orjson.loads(data)
 
@@ -26,9 +23,6 @@ except ImportError:
 
     def _dump_json_compact(obj: Any) -> bytes:
         return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-
-    def _dump_json_indent2(obj: Any) -> bytes:
-        return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
     def _load_json_bytes(data: bytes | str) -> Any:
         if isinstance(data, bytes):
@@ -751,6 +745,7 @@ def build_v3_split_release(
         primary-type counting: exact sums of their types)
       - `<data_dir>/metrics_types.json` (sparse per-leaf-type counts, same 4 horizons, primary `t` only)
       - `<data_dir>/index.json` (`schema_version: "3.0"`, multi-collection + multi-domain hashes & curves)
+      - `<data_dir>/catalog.json` + `<data_dir>/curves/<collection>.<hash>.json` (the index split for loading)
     """
     out_dir = Path(data_dir)
     out_sites_dir = out_dir / "sites"
@@ -1005,9 +1000,10 @@ def build_v3_split_release(
         "walk_speed_mps": WALK_SPEED_MPS,
         "sites": index_rows,
     }
-    (out_dir / "index.json").write_bytes(
-        _dump_json_indent2(index_payload)
-    )
+    (out_dir / "index.json").write_bytes(_dump_json_compact(index_payload) + b"\n")
+    from .catalog import write_catalog
+
+    write_catalog(out_dir)
     # Once enabled, keep the optional sidecar in step with subsequent builds.
     from .arrivals import FILENAME, write_arrivals
 

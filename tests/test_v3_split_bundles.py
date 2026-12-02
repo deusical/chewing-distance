@@ -805,9 +805,9 @@ def test_end_to_end_multi_domain_conflate_to_v3_split_to_r2_sync(tmp_path: Path)
 
     client = _FakeS3Client()
     summary = sync_data_to_r2(out_dir, bucket="bkt", client=client, workers=4)
-    # 4 top-level meta + (1 graph + 1 v_graph) + 3*(1 pois + 1 v_pois) + 1 index = 13 keys
-    assert summary.total_local == 13
-    assert summary.uploaded == 13
+    # 4 top-level meta + catalog + 1 curves + (1 graph + 1 v_graph) + 3*(1 pois + 1 v_pois) + 1 index = 15 keys
+    assert summary.total_local == 15
+    assert summary.uploaded == 15
     assert client.put_order[-1][0] == "index.json"
 
     cc_by_key = {k: cc for k, _, cc in client.put_order}
