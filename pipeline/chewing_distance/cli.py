@@ -375,6 +375,34 @@ def build_parser() -> argparse.ArgumentParser:
         help="Approved candidate SHA-256 from a dry run (required for production writes).",
     )
 
+    p_prune = sub.add_parser(
+        "prune",
+        help="List (default) or delete R2 objects no retained release references.",
+    )
+    p_prune.add_argument(
+        "--bucket",
+        default=None,
+        help=f"R2 bucket name (default: R2_BUCKET env or {DEFAULT_R2_BUCKET}).",
+    )
+    p_prune.add_argument(
+        "--grace-days",
+        type=int,
+        default=30,
+        help="Keep unreferenced objects newer than this many days (default: 30).",
+    )
+    p_prune.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        help="Write the full key lists to this JSON file.",
+    )
+    p_prune.add_argument(
+        "--apply",
+        metavar="DIGEST",
+        default=None,
+        help="Delete, after archiving, exactly the objects of the approved dry run with this digest.",
+    )
+
     return parser
 
 
@@ -719,6 +747,34 @@ def _cmd_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_prune(args: argparse.Namespace) -> int:
+    from .r2_prune import prune_r2
+    from .r2_sync import DEFAULT_R2_ACCOUNT_ID, _build_s3_client, load_env_file
+
+    load_env_file()
+    key, secret = os.environ.get("R2_ACCESS_KEY_ID"), os.environ.get("R2_SECRET_ACCESS_KEY")
+    if not key or not secret:
+        print("ERROR: Missing R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY.", file=sys.stderr)
+        return 1
+    bucket = args.bucket or os.environ.get("R2_BUCKET") or DEFAULT_R2_BUCKET
+    client = _build_s3_client(os.environ.get("R2_ACCOUNT_ID") or DEFAULT_R2_ACCOUNT_ID, key, secret, 8)
+    try:
+        plan, summary = prune_r2(client, bucket, expected=args.apply, grace_days=args.grace_days)
+    except (RuntimeError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    if args.report:
+        args.report.write_text(json.dumps({
+            "bucket": bucket, **summary,
+            "duplicates": plan.duplicates, "unreferenced": plan.unreferenced,
+            "retained_in_grace": plan.retained, "kept_unknown": plan.kept_unknown,
+        }, indent=1), encoding="utf-8")
+    print(json.dumps(summary, indent=1))
+    if args.apply is None:
+        print("[DRY RUN] Nothing deleted. Review the list, then rerun with --apply <digest>.")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -744,6 +800,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_stats(args)
     if args.command == "publish":
         return _cmd_publish(args)
+    if args.command == "prune":
+        return _cmd_prune(args)
     parser.error(f"Unknown command: {args.command}")
     return 2
 
