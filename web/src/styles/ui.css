@@ -121,7 +121,7 @@
   white-space: nowrap;
 }
 .workspace-action:hover { background: var(--surface-2); color: var(--text); }
-.workspace-action[data-active='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.workspace-action[data-active='true'] { color: var(--text); background: var(--accent-soft); font-weight: 600; }
 .workspace-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
