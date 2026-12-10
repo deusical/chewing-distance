@@ -574,9 +574,6 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
             width: '100%',
             height: 'auto',
             display: 'block',
-            background: 'var(--chart-surface)',
-            borderRadius: 10,
-            border: '1px solid var(--border)',
             touchAction: 'manipulation',
           }}
           role="img"

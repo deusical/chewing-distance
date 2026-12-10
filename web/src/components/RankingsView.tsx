@@ -859,7 +859,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                 justifyContent: 'space-between',
                 gap: 10,
                 padding: '10px 12px',
-                borderRadius: 8,
+                borderRadius: 'var(--ui-radius-overlay)',
                 border: '1px solid var(--border)',
                 background: 'var(--surface-2, rgba(127, 127, 127, 0.06))',
                 fontSize: 12,
