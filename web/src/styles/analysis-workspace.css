@@ -135,7 +135,7 @@
   transform: translate(-50%, -50%);
   width: 5px;
   height: 28px;
-  border-radius: 3px;
+  border-radius: var(--ui-radius-small);
   background: var(--border-strong);
   pointer-events: auto;
 }

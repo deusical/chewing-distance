@@ -379,7 +379,6 @@ export const App: React.FC = () => {
       <TopNav
         view={shown.view}
         onChangeView={(view) => setUrlState((s) => ({ ...s, view }))}
-        campusCount={sites.length}
         placesReady={indexData !== null}
         compareCount={shown.compareIds.length}
         theme={theme}

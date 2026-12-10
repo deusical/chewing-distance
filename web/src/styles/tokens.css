@@ -40,7 +40,6 @@ html[data-theme='dark'] {
 
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
   --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
-  --mobile-nav-h: 54px;
 }
 
 html[data-theme='light'] {
@@ -82,12 +81,13 @@ html[data-theme='light'] {
 
   --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.16);
-  --mobile-nav-h: 54px;
 }
 
 :root {
+  /* Shape: 4px tiny badges, 6px every control, 10px overlays. Circles mark data only. */
+  --ui-radius-small: 4px;
   --ui-radius-control: 6px;
-  --ui-radius-panel: 12px;
+  --ui-radius-panel: 10px;
   --ui-radius-overlay: 10px;
   --ui-space-1: 4px;
   --ui-space-2: 8px;
@@ -98,4 +98,8 @@ html[data-theme='light'] {
   --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ui-z-popover: 1850;
   --ui-z-dialog: 2000;
+}
+
+@media (max-width: 680px) {
+  :root { --ui-control-height: 36px; }
 }

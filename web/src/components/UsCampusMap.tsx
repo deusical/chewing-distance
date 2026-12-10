@@ -538,9 +538,7 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
         style={{
           position: 'relative',
           width: '100%',
-          borderRadius: 10,
           overflow: 'hidden',
-          border: '1px solid var(--border)',
         }}
       >
         <div ref={hostRef} className="leaflet-host" />

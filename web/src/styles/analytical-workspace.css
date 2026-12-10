@@ -55,7 +55,7 @@
 .analytics-item-row { padding-block: 4px; }
 .analytics-item-label { display: flex; flex-wrap: wrap; align-items: baseline; flex: 1 1 140px; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
 .analytics-row-actions { flex-wrap: nowrap; gap: 3px; }
-.analytics-editor { padding: 10px; margin-bottom: 8px; background: var(--surface-2); border-radius: 6px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; min-width: 0; }
+.analytics-editor { padding: 10px; margin-bottom: 8px; background: var(--surface-2); border-radius: var(--ui-radius-control); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; min-width: 0; }
 .analytics-editor .lens-picker { flex: 0 1 680px; width: auto; min-width: 0; }
 .analytics-editor .analytics-fields { flex: 0 1 auto; }
 .analytics-fields { align-items: flex-end; gap: 10px 16px; }
@@ -112,7 +112,7 @@
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-overlay);
   color: var(--muted);
   font-size: 11.5px;
   background: var(--surface-1);
@@ -137,10 +137,63 @@
 @media (max-width: 560px) {
   .rankings-map-metric-field { flex-wrap: nowrap !important; width: 100%; }
   .rankings-map-metric-field > span { flex-shrink: 0; }
-  .rankings-map-metric-field .select-input { flex: 1 1 0; width: 0 !important; font-size: 13px; }
+  .rankings-map-metric-field .select-input { flex: 1 1 0; width: 0 !important; }
   .rankings-workspace .rankings-analytical-key-table .sticky-col { width: 146px; }
   .rankings-workspace .rankings-analytical-key-table .col-primary-metric { width: 116px; }
 }
 .rankings-full-table .col-requirements { min-width: 100px; font-size: 12px; }
 .col-requirements[data-result='pass'] { color: var(--accent); }
 .col-requirements[data-result='fail'], .col-requirements[data-result='unavailable'] { color: var(--muted); }
+
+/* Flat analytical pages: one canvas whose sections are divided by lines,
+   never cards inside cards. Loaded last so it settles any earlier panel chrome. */
+.analysis-workspace-page { --workspace-gap: 0px; }
+.analysis-workspace-page .analysis-workspace-content { width: 100%; padding-block: 0; }
+.analysis-workspace-page .surface-card,
+.analysis-workspace-page .rankings-workspace-shell {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.analysis-workspace-page .analysis-workspace-content > .surface-card,
+.analysis-workspace-page .compare-spatial-toolbar {
+  padding: 12px var(--workspace-gutter);
+  border-bottom: 1px solid var(--border);
+}
+.analysis-workspace-page .rankings-workspace-shell { border-top: 0; }
+.analysis-workspace-page .rankings-workspace > .surface-card { padding-inline: var(--workspace-gutter); }
+.analysis-workspace-page .rankings-workspace[data-layout='split'] .rankings-table-panel { border-right: 1px solid var(--border); }
+.rankings-compact-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 8px var(--workspace-gutter);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.rankings-compact-coverage strong { color: var(--text); font-weight: 600; }
+.rankings-compact-coverage .rankings-legend { margin-left: auto; }
+/* Cards draw a line on their left and top; clipping the grid to its content
+   box hides the lines on the outer edges, so only interior dividers show
+   whether the cards sit in one row, two columns or a single stack. */
+.analysis-workspace-page .compare-cards-grid,
+.analysis-workspace-page .compare-cards-grid[data-count] {
+  gap: 0;
+  padding-inline: var(--workspace-gutter);
+  clip-path: inset(0 var(--workspace-gutter));
+}
+.analysis-workspace-page .compare-card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
+}
+.analysis-workspace-page { background: var(--surface-1); }
+.analysis-workspace-page .rankings-workspace { background: none; }
+.analysis-workspace-page .compare-card .own-tag { border: 0; padding: 0; }
+.analysis-workspace-page .compare-card .rank-pill { background: none; padding: 0; color: var(--muted); }
+.analysis-workspace-page .analysis-workspace-scroll { scrollbar-gutter: stable; }
+.analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content::after { display: none; }

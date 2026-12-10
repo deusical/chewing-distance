@@ -75,6 +75,8 @@ import type {
   ThemeMode,
 } from '../types/data';
 
+const WALK_PRESETS = [5, 10, 15, 20, 25];
+
 export interface ExplorerViewProps {
   siteId: string;
   siteSummary: SiteSummary | undefined;
@@ -1009,16 +1011,18 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   ]
     .filter(Boolean)
     .join(', ');
-  const enrollment = siteSummary?.ug_enrollment ?? site?.ug_enrollment ?? null;
   const placeMetadata = [
     cityState,
     colProfile.showControl && collectionCtx.tags.length === 0
       ? (siteSummary?.control ?? site?.control) : null,
-    colProfile.enrollment && enrollment != null && enrollment > 0
-      ? `${enrollment.toLocaleString()} ${colProfile.enrollment.noun}` : null,
   ].filter(Boolean).join(' · ');
   const originDescription = routingState?.origin.description ??
     'Click anywhere on the map to drop a custom walking pin.';
+  // A shared link can carry any minute from 1 to 25; show it as its own chip
+  // so the current budget is always visible and selected.
+  const walkChoices = WALK_PRESETS.includes(walkMins)
+    ? WALK_PRESETS
+    : [...WALK_PRESETS, walkMins].sort((a, b) => a - b);
 
   const secondaryActiveCount =
     (ownershipMode !== 'all' ? 1 : 0) +
@@ -1027,6 +1031,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
   const kind = routingState?.origin.kind ?? originId.split(':')[0];
   const originKind = kind === 'border' ? 'Boundary' : kind === 'custom' ? 'Custom pin' : 'Point';
+  const originLabel = kind === 'custom' ? 'your map pin' : routingState?.origin.label ?? null;
   const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
@@ -1034,10 +1039,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const advancedFilters = (
     <AnchoredPopover open={secondaryOpen} onOpenChange={setSecondaryOpen}
       label="More filters" className="explorer-advanced-popover"
-      trigger={<Button className="explorer-more-filters" data-active={secondaryActiveCount > 0}>
-        <SlidersHorizontal size={13} aria-hidden="true" />
-        <span>More filters{secondaryActiveCount > 0 ? ` (${secondaryActiveCount})` : ''}</span>
-        <ChevronDown size={12} aria-hidden="true" />
+      trigger={<Button className="explorer-more-filters" data-active={secondaryActiveCount > 0}
+        aria-label={`More filters${secondaryActiveCount > 0 ? ` (${secondaryActiveCount})` : ''}`} title="More filters">
+        <SlidersHorizontal size={14} aria-hidden="true" />
+        {secondaryActiveCount > 0 && <span>{secondaryActiveCount}</span>}
       </Button>}>
       <div className="explorer-advanced-fields">
         <Field label="Ownership">
@@ -1174,68 +1179,16 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             </div>
           </div>
 
-          {/* Hero KPI Banner (Always Visible) */}
+          {/* The answer: how many places, within what walk, from where */}
           <div className="kpi-banner">
-            <div className="kpi-banner-top">
-              <div className="kpi-primary">
-                <div className="kpi-hero-num">
-                  {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
-                </div>
-                <div className="kpi-hero-cap">
-                  {activeLensDesc.nounPlural} within {effectiveWalkMins} min{outsideCoverage && ' in available data'}
-                </div>
-              </div>
-
-              {kpi && (
-                <div className="kpi-meta-col tabular">
-                  {activeLensDesc.path === 'food' && (
-                    <>
-                      <div className="kpi-breakdown-line">
-                        <span className="kpi-breakdown-dot" data-kind="meals" aria-hidden="true" />
-                        <span><strong>{kpi.strictCount}</strong> meal venues</span>
-                      </div>
-                      <div className="kpi-breakdown-line">
-                        <span className="kpi-breakdown-dot" data-kind="other" aria-hidden="true" />
-                        <span><strong>{kpi.bobaCount ?? 0}</strong> boba ·{' '}
-                          <strong>{(kpi.coffeeCount ?? 0) + (kpi.bakerySweetCount ?? 0)}</strong> cafés/sweets</span>
-                      </div>
-                    </>
-                  )}
-                  <div title="Reachable venues not flagged as a chain; this can include venues with unknown ownership.">
-                    <strong>{kpi.indiePct.toFixed(1)}%</strong> not marked as chains
-                  </div>
-                  <div title="Reachable venues present in OpenStreetMap, including venues also present in other sources.">
-                    <strong>{kpi.osmBaselineCount}</strong> in OpenStreetMap
-                  </div>
-                </div>
-              )}
+            <div className="kpi-hero-num">
+              {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
             </div>
-
-            {kpi && kpi.reachableCount > 0 && activeLensDesc.path === 'food' && (
-              <div
-                className="seg-bar-thin"
-                aria-label={`${kpi.strictCount} strict meal venues and ${kpi.sweetCount} cafe, boba or sweet venues`}
-              >
-                {kpi.strictCount > 0 && (
-                  <div
-                    className="seg-bar-part"
-                    style={{
-                      width: `${(kpi.strictCount / kpi.reachableCount) * 100}%`,
-                      background: 'var(--poi-strict)',
-                    }}
-                  />
-                )}
-                {kpi.sweetCount > 0 && (
-                  <div
-                    className="seg-bar-part"
-                    style={{
-                      width: `${(kpi.sweetCount / kpi.reachableCount) * 100}%`,
-                      background: 'var(--poi-broad)',
-                    }}
-                  />
-                )}
-              </div>
-            )}
+            <div className="kpi-hero-cap">
+              {activeLensDesc.nounPlural} within a {effectiveWalkMins}-minute walk
+              {originLabel && <> from <strong data-short={originLabel.length <= 28 || undefined}>{originLabel}</strong></>}
+              {outsideCoverage && ', in available data'}
+            </div>
             {outsideCoverage && kpi && <div className="hint-text" role="status">
               Coverage may be incomplete beyond {coverageLimit} min; results reflect available data only.
             </div>}
@@ -1278,25 +1231,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
           {/* Collapsible Origin + Walk Controls + Secondary Drawer */}
           <div id="explorer-walk-controls" className="collapsible-filters" data-open={filtersOpen}>
-            {/* 1. Starting Border / Gate / Custom Pin */}
-            <div className="ctrl-block origin-controls">
-              <div className="ctrl-header origin-header">
-                <span>Walking start</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {routingState?.origin.kind === 'custom' && (
-                    <button
-                      type="button"
-                      className="origin-reset-btn"
-                      onClick={handleResetToBorder}
-                    >
-                      Reset to Border
-                    </button>
-                  )}
-                </div>
-              </div>
+            <div className="ctrl-row origin-controls">
+              <span className="ctrl-row-label" aria-hidden="true">From</span>
               <select
                 className="select-input"
+                title={originDescription}
                 aria-label="Walking start: boundary, landmark or custom pin"
+                aria-describedby={originDescription ? 'explorer-origin-description' : undefined}
                 value={routingState?.origin.id ?? originId}
                 onChange={(e) => {
                   onChangeOrigin(e.target.value);
@@ -1329,76 +1270,57 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   </optgroup>
                 )}
               </select>
-              <details className="origin-note">
-                <summary className="hint-text" title={originDescription}>
-                  <span>{originKind === 'Boundary' ? 'Start at the perimeter' : originKind === 'Custom pin' ? 'Start at a map pin' : 'Start at a landmark'}</span>
-                  <ChevronDown size={12} aria-hidden="true" />
-                </summary>
-                <p className="hint-text">{originDescription}</p>
-              </details>
+              {originDescription && (
+                <span id="explorer-origin-description" className="visually-hidden">{originDescription}</span>
+              )}
+              {routingState?.origin.kind === 'custom' && (
+                <button
+                  type="button"
+                  className="origin-reset-btn"
+                  aria-label="Reset start to boundary"
+                  title="Reset start to boundary"
+                  onClick={handleResetToBorder}
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
-            {/* 2. Walk Budget Slider + Quick Chips + Compact Lunch Bell Button */}
-            <div className="ctrl-block">
-              <div className="ctrl-header">
-                <span>
-                  One-way walk:{' '}
-                  <strong style={{ color: 'var(--text)' }}>
-                    {effectiveWalkMins} min
-                  </strong>{' '}
-                  (≈ {metersLimit} m)
-                </span>
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
+            <div className="ctrl-row walk-controls">
+              <span className="ctrl-row-label" aria-hidden="true">Walk</span>
+              <div
+                className="walk-options"
+                role="group"
+                aria-label="One-way walk time"
+                title={`≈ ${metersLimit.toLocaleString()} m one way`}
+              >
+                {!lunchMode &&
+                  walkChoices.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className="chip-btn"
+                      data-active={walkMins === m}
+                      aria-pressed={walkMins === m}
+                      onClick={() => onChangeWalkMins(m)}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  className="chip-btn"
+                  data-active={lunchMode}
+                  aria-pressed={lunchMode}
+                  onClick={() => onChangeLunchMode(!lunchMode)}
+                  title="Compute round-trip one-way walk budget from break length & eat/order dwell time"
                 >
-                  {!lunchMode &&
-                    [5, 10, 15, 20].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className="chip-btn"
-                        data-active={walkMins === m}
-                        aria-pressed={walkMins === m}
-                        onClick={() => onChangeWalkMins(m)}
-                      >
-                        {m}m
-                      </button>
-                    ))}
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    data-active={lunchMode}
-                    aria-pressed={lunchMode}
-                    onClick={() => onChangeLunchMode(!lunchMode)}
-                    title="Compute round-trip one-way walk budget from break length & eat/order dwell time"
-                  >
-                    <Clock size={11} style={{ flexShrink: 0 }} />
-                    <span>Lunch Bell</span>
-                  </button>
-                  {lunchMode && advancedFilters}
-                </div>
+                  <Clock size={11} style={{ flexShrink: 0 }} />
+                  <span>Lunch Bell</span>
+                </button>
               </div>
-
-              {!lunchMode && (
-                <div className="slider-row">
-                  <input
-                    type="range"
-                    className="range-slider"
-                    min={1}
-                    max={25}
-                    step={1}
-                    value={walkMins}
-                    onChange={(e) => onChangeWalkMins(Number(e.target.value))}
-                    aria-label="Walking budget in minutes"
-                  />
-                  {advancedFilters}
-                </div>
-              )}
+              {advancedFilters}
+            </div>
               {lunchMode && (
                 <div className="lunch-panel">
                   <div className="lunch-grid">
@@ -1451,9 +1373,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   </div>
                 </div>
               )}
-            </div>
-
-
           </div>
         </div>
 

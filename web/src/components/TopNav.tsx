@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  BarChart3,
   Check,
-  GitCompareArrows,
   MapPin,
   Moon,
   Search,
@@ -15,7 +13,6 @@ import { MAX_COMPARE_SITES } from '../utils/urlState';
 interface TopNavProps {
   view: AppView;
   onChangeView: (view: AppView) => void;
-  campusCount: number;
   placesReady: boolean;
   compareCount: number;
   theme: ThemeMode;
@@ -46,7 +43,6 @@ function copyTextFallback(text: string): boolean {
 export const TopNav: React.FC<TopNavProps> = ({
   view,
   onChangeView,
-  campusCount,
   placesReady,
   compareCount,
   theme,
@@ -95,57 +91,24 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <header className="top-nav">
       <div className="brand-cluster">
-        <span className="brand-logo" aria-hidden="true">
-          <MapPin size={16} />
-        </span>
+        <MapPin className="brand-logo" size={17} aria-hidden="true" />
         <span className="brand-name">Chewing Distance</span>
-        {campusCount > 0 && (
-          <span className="brand-badge">{campusCount.toLocaleString()} places</span>
-        )}
       </div>
 
       <nav className="nav-tabs" role="tablist" aria-label="Primary views">
-        <button
-          type="button"
-          role="tab"
-          className="nav-tab"
-          aria-label="Explorer"
-          aria-selected={view === 'map'}
-          onClick={() => onChangeView('map')}
-        >
-          <MapPin size={14} aria-hidden="true" />
-          <span className="tab-label-full">Explorer</span>
-          <span className="tab-label-short" aria-hidden="true">
-            Explorer
-          </span>
+        <button type="button" role="tab" className="nav-tab"
+          aria-selected={view === 'map'} onClick={() => onChangeView('map')}>
+          Explorer
         </button>
-        <button
-          type="button"
-          role="tab"
-          className="nav-tab"
-          aria-label="Rankings & Insights"
-          aria-selected={view === 'rankings'}
-          onClick={() => onChangeView('rankings')}
-        >
-          <BarChart3 size={14} aria-hidden="true" />
-          <span className="tab-label-full">Rankings &amp; Insights</span>
-          <span className="tab-label-short" aria-hidden="true">
-            Rankings
-          </span>
+        <button type="button" role="tab" className="nav-tab"
+          aria-selected={view === 'rankings'} onClick={() => onChangeView('rankings')}>
+          Rankings
         </button>
-        <button
-          type="button"
-          role="tab"
-          className="nav-tab"
+        <button type="button" role="tab" className="nav-tab"
           aria-description={`${compareCount} of ${MAX_COMPARE_SITES} places selected`}
-          aria-selected={view === 'compare'}
-          onClick={() => onChangeView('compare')}
-        >
-          <GitCompareArrows size={14} aria-hidden="true" />
-          <span>Compare</span>
-          <span className="tab-count">
-            {compareCount}/{MAX_COMPARE_SITES}
-          </span>
+          aria-selected={view === 'compare'} onClick={() => onChangeView('compare')}>
+          Compare
+          {compareCount > 0 && <span className="tab-count">{compareCount}</span>}
         </button>
       </nav>
 
@@ -155,38 +118,34 @@ export const TopNav: React.FC<TopNavProps> = ({
           className="cmd-trigger"
           onClick={onOpenCommandModal}
           disabled={!placesReady}
-          aria-label="Find a place… Ctrl K"
+          aria-label="Find a place"
           aria-keyshortcuts="Control+K"
           title={placesReady ? 'Find a place (Ctrl+K or /)' : 'Search is available when places have loaded'}
         >
-          <Search size={14} />
-          <span className="cmd-label">Find a place…</span>
-          <span className="kbd-pill">Ctrl K</span>
+          <Search size={15} aria-hidden="true" />
+          <span className="cmd-label">Find a place</span>
         </button>
 
         <button
           type="button"
-          className="share-btn"
-          data-active={copied}
+          className="nav-icon-btn"
           data-copied={copied}
           onClick={handleShare}
           aria-label={copied ? 'Copied! Link copied to clipboard' : 'Share: Copy shareable link to current view'}
-          title="Copy shareable link to current view"
+          title={copied ? 'Link copied' : 'Copy a link to this view'}
         >
-          {copied ? <Check size={14} /> : <Share2 size={14} />}
-          <span className="share-label" aria-live="polite">
-            {copied ? 'Copied!' : 'Share'}
-          </span>
+          {copied ? <Check size={16} /> : <Share2 size={16} />}
+          <span className="visually-hidden" aria-live="polite">{copied ? 'Copied!' : ''}</span>
         </button>
 
         <button
           type="button"
-          className="theme-btn"
+          className="nav-icon-btn"
           onClick={onToggleTheme}
           aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
           title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
       </div>
     </header>

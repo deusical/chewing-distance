@@ -29,12 +29,11 @@
   align-items: center;
   gap: 5px;
   padding: 0 3px 0 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-control);
   background: var(--surface-2);
-  border: 1px solid var(--border);
   font-size: 12.5px;
-  font-weight: 600;
-  min-height: 30px;
+  font-weight: 500;
+  min-height: var(--workspace-control-height, var(--ui-control-height));
 }
 
 .compare-page .compare-remove-site {
@@ -71,7 +70,7 @@
 .compare-add-results { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .compare-add-option {
   flex: 0 0 auto; min-height: 38px; appearance: none; border: 0; background: transparent;
-  text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  text-align: left; padding: 6px 8px; border-radius: var(--ui-radius-control); cursor: pointer;
   color: var(--text); font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }
 .compare-add-option:hover, .compare-add-option:focus-visible { background: var(--surface-2); }
@@ -209,31 +208,30 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
 }
 
 .compare-walk-budget > span {
-  padding: 0 5px 0 4px;
+  padding: 0 6px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
+/* Walk minutes are options: no border, soft fill and bolder text when chosen. */
 .compare-walk-budget .btn-sm {
-  min-height: 26px;
-  padding: 3px 7px;
+  min-height: var(--ui-control-height);
+  padding: 0 9px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  background: none;
   box-shadow: none;
+  color: var(--text-secondary);
 }
+
+.compare-walk-budget .btn-sm:hover { background: var(--surface-2); color: var(--text); }
 
 .compare-walk-budget .btn-sm[data-active='true'] {
-  background: var(--surface-1);
+  background: var(--accent-soft);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
 }
 
 .compare-spatial-legend {
@@ -298,7 +296,7 @@
   flex-direction: column;
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-overlay);
   box-shadow: var(--shadow-sm);
 }
 
@@ -410,7 +408,7 @@
   transform: translate(-50%, -50%);
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-overlay);
   background: color-mix(in srgb, var(--surface-1) 92%, transparent);
   box-shadow: var(--shadow-md);
   color: var(--text-secondary);
@@ -564,9 +562,6 @@
     gap: 6px;
   }
 
-  .compare-page .compare-walk-budget .btn-sm {
-    min-height: 34px;
-  }
   .compare-page .compare-control-card {
     padding: 8px 10px;
     gap: 8px;
@@ -595,10 +590,6 @@
     flex-direction: column;
     gap: 7px;
     padding: 8px 10px;
-  }
-
-  .compare-page[data-mode='maps'] .compare-spatial-toolbar > div:first-child {
-    display: none;
   }
 
   .compare-spatial-toolbar-controls {
@@ -630,7 +621,7 @@
 
   .compare-page .compare-pan-toggle,
   .compare-page .compare-spatial-reset {
-    min-height: 36px;
+    min-height: var(--ui-control-height);
   }
 
   .compare-page .compare-spatial-map-host .leaflet-control-zoom a {
@@ -640,8 +631,7 @@
   }
 
   .compare-page .compare-route-control .select-input {
-    font-size: 14px;
-    min-height: 36px;
+    min-height: var(--ui-control-height);
   }
 
   .compare-spatial-pane-footer {
@@ -654,15 +644,6 @@
 }
 
 @media (max-width: 440px) {
-  .compare-walk-budget {
-    width: 100%;
-  }
-
-  .compare-walk-budget .btn-sm {
-    flex: 1 1 0;
-    justify-content: center;
-  }
-
   .compare-walk-budget > span {
     display: none;
   }
