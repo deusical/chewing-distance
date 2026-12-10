@@ -40,7 +40,6 @@ html[data-theme='dark'] {
 
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
   --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
-  --mobile-nav-h: 54px;
 }
 
 html[data-theme='light'] {
@@ -82,7 +81,6 @@ html[data-theme='light'] {
 
   --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.16);
-  --mobile-nav-h: 54px;
 }
 
 :root {

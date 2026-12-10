@@ -277,3 +277,12 @@
 .query-field .query-input:hover { border-color: var(--border-strong); }
 .query-field .query-input:focus { border-color: var(--accent); outline: none; }
 .query-field .query-input:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -88,180 +88,135 @@ input:focus-visible,
 .catalog-status-panel .ui-button { min-height: 40px; font-size: 13px; }
 .catalog-status-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 
-/* Top Navigation Bar */
+/* Top bar: one quiet line. Brand, views as plain text, search, two icons. */
 .top-nav {
-  height: 52px;
+  height: 46px;
   flex-shrink: 0;
   background: var(--surface-1);
   border-bottom: 1px solid var(--border);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
   padding: 0 16px;
-  gap: 12px;
+  gap: 28px;
   z-index: 50;
 }
 
 .brand-cluster {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   min-width: 0;
-}
-
-.brand-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
   flex-shrink: 0;
 }
 
+.brand-logo { color: var(--accent); flex-shrink: 0; }
+
 .brand-name {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.brand-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+.top-nav .nav-tabs {
+  align-items: stretch;
+  gap: 20px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.top-nav .nav-tab {
+  position: relative;
+  padding: 0 1px;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
-.top-nav .nav-tab[aria-selected='true'] > svg {
-  color: var(--accent);
+.top-nav .nav-tab[aria-selected='true'] {
+  background: none;
+  box-shadow: none;
+  color: var(--text);
 }
 
-.tab-label-full {
-  display: inline;
+.top-nav .nav-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
 }
 
-.tab-label-short {
-  display: none;
-}
+.top-nav .nav-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .tab-count {
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
   font-size: 10.5px;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  line-height: 17px;
+  text-align: center;
 }
 
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .cmd-trigger {
   appearance: none;
+  width: 220px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0 8px 0 10px;
   border: 1px solid var(--border);
+  border-radius: 7px;
   background: var(--surface-2);
-  color: var(--text-secondary);
-  border-radius: 8px;
-  padding: 5px 10px;
-  height: 32px;
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--muted);
+  font-size: 12.5px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 120ms, color 120ms;
 }
 
-.cmd-trigger:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
+.cmd-trigger:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
+.cmd-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
+.cmd-label { flex: 1; text-align: left; }
 
-.cmd-trigger:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.kbd-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-
-.share-btn {
+.nav-icon-btn {
   appearance: none;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  border-radius: 8px;
-  padding: 5px 10px;
-  height: 32px;
-  font-size: 12px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 120ms, background 120ms, color 120ms;
-}
-
-.share-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.share-btn[data-active='true'],
-.share-btn[data-copied='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.theme-btn {
-  appearance: none;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-secondary);
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
   flex-shrink: 0;
-  transition: border-color 120ms, color 120ms;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
 }
 
-.theme-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
+.nav-icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.nav-icon-btn[data-copied='true'] { color: var(--accent-text); }
 
 /* Explorer Split Layout & Coordinated Mobile Controls */
 .mobile-pane-bar {
@@ -1266,29 +1221,23 @@ html[data-theme='light'] .leaflet-control-attribution {
     grid-template-columns: 375px 1fr;
   }
 
-  .brand-badge,
-  .kbd-pill {
-    display: none;
-  }
 
 }
 
 @media (max-width: 1080px) {
-  .cmd-trigger span.cmd-label {
-    display: none;
-  }
+  .cmd-trigger { width: 160px; }
 }
 
 /* ==========================================================================
    Tier 3: Tablet & Split/Pane Explorer (681px – 960px)
    ========================================================================== */
 @media (max-width: 960px) {
+  /* Map / Split / List: the same plain text tabs as the top bar. */
   .mobile-pane-bar {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 6px 12px;
+    align-items: stretch;
+    gap: 20px;
+    padding: 0 12px;
     background: var(--surface-1);
     border-bottom: 1px solid var(--border);
     z-index: 30;
@@ -1298,22 +1247,20 @@ html[data-theme='light'] .leaflet-control-attribution {
   .mobile-pane-bar button,
   .mobile-pane-btn {
     appearance: none;
-    flex: 1;
-    max-width: 170px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
+    position: relative;
+    border: 0;
+    background: none;
     color: var(--muted);
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 10px;
-    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 1px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 5px;
-    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
   }
+
+  .mobile-pane-bar button svg { display: none; }
 
   .mobile-pane-bar button:hover,
   .mobile-pane-btn:hover {
@@ -1324,9 +1271,18 @@ html[data-theme='light'] .leaflet-control-attribution {
   .mobile-pane-bar button[aria-selected='true'],
   .mobile-pane-bar button[aria-pressed='true'],
   .mobile-pane-btn[data-active='true'] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
     color: var(--text);
+  }
+
+  .mobile-pane-bar button[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
   }
 
   .explorer-grid,
@@ -1509,15 +1465,6 @@ html[data-theme='light'] .leaflet-control-attribution {
 
 }
 
-@media (max-width: 880px) {
-  .tab-label-full {
-    display: none;
-  }
-
-  .tab-label-short {
-    display: inline;
-  }
-}
 
 /* ==========================================================================
    Tier 4: Mobile Phones (<= 680px) — Fixed Bottom Tab Bar & iOS Ergonomics
@@ -1525,46 +1472,16 @@ html[data-theme='light'] .leaflet-control-attribution {
 @media (max-width: 680px) {
   .top-nav {
     height: 48px;
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 6px 0 12px;
+    gap: 16px;
   }
 
-  /* Primary navigation becomes a native-grade fixed bottom tab bar */
-  .top-nav .nav-tabs {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 1200;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
-    background: var(--surface-1);
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.18);
-  }
-
-  .top-nav .nav-tab {
-    justify-content: center;
-    min-height: 42px;
-    padding: 6px 6px;
-    font-size: 12px;
-    border-radius: 8px;
-  }
-
-  .top-nav .nav-tab[aria-selected='true'] {
-    background: var(--accent-soft);
-    color: var(--accent);
-    box-shadow: none;
-  }
-
-  /* Reserve exact bottom bar + safe-area space so panes & lists never clip */
-  .app-body {
-    padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
-  }
+  .brand-name { display: none; }
+  .top-nav .nav-tabs { gap: 16px; }
+  .top-nav .nav-tab { font-size: 14px; }
+  .cmd-trigger { width: 36px; height: 36px; margin: 0; padding: 0; justify-content: center; border: 0; background: none; }
+  .cmd-trigger .cmd-label { display: none; }
+  .nav-icon-btn { width: 36px; height: 36px; }
 
   /* Inline segmented controls inside cards wrap cleanly without overflow */
   .surface-card .nav-tabs {
@@ -1593,13 +1510,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   /* Comfortable 36-44px touch targets */
-  .cmd-trigger,
-  .share-btn,
-  .theme-btn {
-    min-height: 40px;
-    min-width: 40px;
-  }
-
   .btn-sm {
     min-height: 36px;
     padding: 6px 11px;
@@ -1615,15 +1525,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   .basemap-btn {
     min-height: 34px;
     padding: 5px 10px;
-  }
-
-  .mobile-pane-bar button {
-    min-height: 38px;
-    padding: 5px 10px;
-  }
-
-  .top-nav .nav-tabs .nav-tab {
-    min-height: 46px;
   }
 
   /* Prevent iOS Safari auto-zoom on input/select focus (>= 16px) */
@@ -1713,15 +1614,6 @@ html[data-theme='light'] .leaflet-control-attribution {
     grid-template-rows: auto 31% 1fr;
   }
 
-  .mobile-pane-bar {
-    padding: 4px 10px;
-  }
-
-  .mobile-pane-bar button {
-    min-height: 38px;
-    padding: 5px 10px;
-  }
-
   .sb-controls[data-filters-open='false'] {
     padding: 5px 10px 2px;
     gap: 4px;
@@ -1808,42 +1700,10 @@ html[data-theme='light'] .leaflet-control-attribution {
    Tier 5: Compact Phones (320px – 390px) — Zero Horizontal Overflow
    ========================================================================== */
 @media (max-width: 390px) {
-  .top-nav {
-    padding: 0 10px;
-    gap: 6px;
-  }
-
-  .brand-cluster {
-    gap: 7px;
-  }
-
-  .brand-name {
-    font-size: 14px;
-  }
-
-  .nav-actions {
-    gap: 5px;
-  }
-
-  .share-btn:not([data-copied='true']) .share-label {
-    display: none;
-  }
-
-  .share-btn:not([data-copied='true']) {
-    padding: 5px 8px;
-  }
-
-  .top-nav .nav-tabs {
-    padding-left: 4px;
-    padding-right: 4px;
-    gap: 2px;
-  }
-
-  .top-nav .nav-tab {
-    padding: 6px 4px;
-    font-size: 11.5px;
-    gap: 4px;
-  }
+  .top-nav { padding-left: 10px; gap: 12px; }
+  .top-nav .nav-tabs { gap: 12px; }
+  .top-nav .nav-tab { font-size: 13px; }
+  .nav-actions { gap: 0; }
 
 
   .surface-card {
