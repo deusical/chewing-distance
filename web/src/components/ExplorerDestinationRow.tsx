@@ -38,13 +38,13 @@ export function ExplorerDestinationRow({ item, selected, rowRef, onPreview, onRe
           <span className="poi-title-line">
             <span className="poi-dot" style={{ background: dotColor }} aria-hidden="true" />
             <span className="poi-title" title={p.name}>{p.name}</span>
-            <span className="own-tag">{p.ch === 1 ? 'Chain' : 'Not marked as chain'}</span>
+            {p.ch === 1 && <span className="own-tag">Chain</span>}
             {Boolean(p.dining) && <span className="own-tag">Campus Dining</span>}
           </span>
           <span className="poi-subline" title={description}>{description}</span>
-          <span className="src-row">
+          {selected && <span className="src-row" aria-label="Sources">
             {p.src.map(s => <span key={s} className="src-pill" title={s}>{SOURCE_LABELS[s] ?? s}</span>)}
-          </span>
+          </span>}
         </span>
         <span className="poi-item-right">
           <span className="poi-mins" data-trap={isTrap || undefined}>{Number.isFinite(item.walkMin) ? `${item.walkMin.toFixed(1)} min` : 'No route'}</span>

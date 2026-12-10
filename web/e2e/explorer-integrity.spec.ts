@@ -23,7 +23,9 @@ test('route selection follows the current Explorer results and resets directory 
   await expect(selected).toHaveCount(0);
   await expect(page.locator('.map-hint-pill')).toHaveText('Click map to set walking start');
   await expect.poll(() => page.locator('.poi-directory').evaluate(el => el.scrollTop)).toBe(0);
-  await expect(rows.first().locator('.own-tag').first()).toHaveText('Not marked as chain');
+  // Only chains are tagged; an untagged row never claims to be independent.
+  await expect(rows.first().locator('.own-tag')).toHaveCount(0);
+  await expect(rows.first()).not.toContainText('Independent');
 
   await rows.first().click();
   await expect(selected).toHaveCount(1);

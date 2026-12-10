@@ -487,13 +487,6 @@ input:focus-visible,
   gap: 8px;
 }
 
-.kpi-banner-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-}
-
 /* Proportional sans for standalone big hero numbers per dataviz rules */
 .kpi-hero-num {
   font-size: 36px;
@@ -507,24 +500,6 @@ input:focus-visible,
   font-size: 12px;
   color: var(--text-secondary);
   margin-top: 3px;
-}
-
-.kpi-meta-col {
-  text-align: right;
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-
-.kpi-meta-col strong {
-  color: var(--text);
-}
-
-.kpi-breakdown-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 5px;
 }
 
 .kpi-breakdown-dot {
@@ -541,21 +516,6 @@ input:focus-visible,
 .kpi-breakdown-dot[data-kind='other'] {
   background: var(--poi-broad);
 }
-/* Thin segmented bar (dataviz spec: 6-8px rounded, 2px surface gap) */
-.seg-bar-thin {
-  display: flex;
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-3);
-  gap: 2px;
-}
-
-.seg-bar-part {
-  height: 100%;
-  border-radius: 999px;
-}
-
 /* Directory List */
 .dir-header {
   padding: 5px 15px 7px;
@@ -1837,26 +1797,8 @@ html[data-theme='light'] .leaflet-control-attribution {
     gap: 3px;
   }
 
-  .kpi-banner-top {
-    align-items: center;
-  }
-
   .kpi-hero-num {
     font-size: 21px;
-  }
-
-  .kpi-hero-cap {
-    font-size: 10.5px;
-    margin-top: 1px;
-  }
-
-  .kpi-meta-col {
-    font-size: 10px;
-    line-height: 1.2;
-  }
-
-  .seg-bar-thin {
-    height: 4px;
   }
 
   .filter-drawer-toggle {
@@ -2633,18 +2575,95 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .context-col-badge > span,
 .campus-metadata { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .explorer-sidebar .kpi-banner {
-  position: relative;
-  min-height: 86px;
-  padding: 8px 12px 13px;
   flex-shrink: 0;
-  justify-content: center;
+  gap: 4px;
+  padding: 2px 0 14px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
 }
-.explorer-sidebar .kpi-banner-top { align-items: center; gap: 8px; }
-.kpi-primary { flex: 1; min-width: 0; }
-.explorer-sidebar .kpi-hero-num { font-size: 32px; }
-.explorer-sidebar .kpi-hero-cap { line-height: 1.25; overflow-wrap: anywhere; }
-.explorer-sidebar .kpi-meta-col { flex: 0 0 auto; max-width: 49%; line-height: 1.3; }
-.explorer-sidebar .seg-bar-thin { position: absolute; bottom: 5px; left: 12px; right: 12px; height: 4px; }
+.explorer-sidebar .kpi-hero-num { font-size: 40px; letter-spacing: -0.035em; }
+.explorer-sidebar .kpi-hero-cap {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.explorer-sidebar .kpi-hero-cap strong { color: var(--text); font-weight: 600; }
+.explorer-sidebar .kpi-hero-cap strong[data-short] { white-space: nowrap; }
+.kpi-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.kpi-breakdown > span { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.kpi-breakdown strong { color: var(--text); font-weight: 600; }
+.kpi-breakdown .kpi-breakdown-dot { align-self: center; }
+
+/* Explorer side panel: an open layout where spacing, not boxes, groups things. */
+.explorer-sidebar .sb-controls { padding: 16px 18px 6px; gap: 14px; }
+.explorer-sidebar .campus-picker-card {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  row-gap: 3px;
+}
+.explorer-sidebar .campus-title { font-size: 19px; letter-spacing: -0.02em; }
+.explorer-sidebar .campus-title-row { gap: 8px; }
+.explorer-sidebar .rank-pill {
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.explorer-sidebar .campus-sub { font-size: 12px; }
+.explorer-sidebar .context-col-badge {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.explorer-sidebar .context-col-badge:hover { background: none; color: var(--accent-text); text-decoration: underline; }
+.explorer-sidebar .campus-sub { flex-wrap: wrap; column-gap: 10px; white-space: normal; }
+.explorer-sidebar .context-col-badge { max-width: 100%; text-align: left; }
+.explorer-sidebar .campus-metadata { white-space: normal; }
+@media (min-width: 961px) {
+  .explorer-sidebar .campus-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+}
+.explorer-sidebar .collapsible-filters { gap: 14px; }
+.explorer-sidebar .ctrl-block { gap: 7px; }
+.explorer-sidebar .ctrl-header { font-size: 12px; font-weight: 500; }
+.walk-label { display: inline-flex; align-items: baseline; gap: 6px; color: var(--muted); }
+.walk-label strong { color: var(--text); font-weight: 600; }
+.walk-meters { font-weight: 400; font-size: 11.5px; }
+
+/* Destination list: two quiet lines per place, aligned times. */
+.explorer-sidebar .dir-header { padding: 8px 18px 10px; }
+.explorer-sidebar .poi-directory { padding: 4px 8px 16px; gap: 0; }
+.explorer-sidebar .poi-item { padding: 9px 10px; border-radius: 8px; }
+.explorer-sidebar .poi-title { font-size: 13px; font-weight: 500; }
+.explorer-sidebar .poi-subline { font-size: 11.5px; margin-top: 1px; }
+.explorer-sidebar .poi-mins { font-size: 13px; font-weight: 600; }
+.explorer-sidebar .poi-meters { font-size: 11px; }
+.explorer-sidebar .own-tag { border: 0; padding: 0; font-size: 11px; font-weight: 500; color: var(--muted); }
+.explorer-sidebar .src-row { margin-top: 6px; }
 .origin-header { min-height: 20px; flex-wrap: nowrap; }
 .origin-reset-btn {
   background: none; border: 0; color: var(--accent); cursor: pointer;
@@ -2663,9 +2682,10 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .lens-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .explorer-sidebar .lens-pill { flex-shrink: 0; }
 @media (max-width: 960px) {
-  .explorer-sidebar .kpi-banner { min-height: 0; padding: 3px 8px 9px; gap: 3px; }
-  .explorer-sidebar .kpi-meta-col { line-height: 1.2; }
-  .explorer-sidebar .campus-picker-card { gap: 2px 6px; padding: 4px 7px; }
+  .explorer-sidebar .sb-controls { padding: 10px 12px 4px; gap: 10px; }
+  .explorer-sidebar .kpi-banner { padding: 0 0 10px; gap: 2px; }
+  .explorer-sidebar .campus-picker-card { gap: 2px 6px; }
+  .explorer-sidebar .campus-title { font-size: 17px; }
   .explorer-sidebar .campus-picker-actions { gap: 4px; }
   .explorer-sidebar .campus-picker-actions .ui-button { min-height: 34px; padding: 4px 7px; }
   .explorer-sidebar .campus-picker-actions .ui-button svg { display: none; }
@@ -2684,11 +2704,9 @@ html[data-theme='light'] .leaflet-control-attribution {
   .explorer-sidebar .collapsible-filters .ctrl-block { gap: 4px; }
   .explorer-sidebar .collapsible-filters .lunch-panel { padding: 6px 8px; gap: 5px; }
   .explorer-grid .legend-toggle-btn { min-height: 32px; padding: 4px 9px; }
-  .explorer-sidebar .kpi-hero-num { font-size: 23px; }
-  .explorer-sidebar .seg-bar-thin { left: 9px; right: 9px; bottom: 4px; }
-}
-@media (max-width: 680px) {
-  .explorer-sidebar .kpi-meta-col { line-height: 1.2; }
+  .explorer-sidebar .kpi-hero-num { font-size: 28px; }
+  .explorer-sidebar .kpi-hero-cap { font-size: 12.5px; }
+  .explorer-sidebar .dir-header { padding: 6px 12px 8px; }
 }
 
 /* Reduced Motion Preference */

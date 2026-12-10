@@ -1027,6 +1027,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
   const kind = routingState?.origin.kind ?? originId.split(':')[0];
   const originKind = kind === 'border' ? 'Boundary' : kind === 'custom' ? 'Custom pin' : 'Point';
+  const originLabel = kind === 'custom' ? 'your map pin' : routingState?.origin.label ?? null;
   const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
@@ -1174,66 +1175,30 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             </div>
           </div>
 
-          {/* Hero KPI Banner (Always Visible) */}
+          {/* The answer: how many places, within what walk, from where */}
           <div className="kpi-banner">
-            <div className="kpi-banner-top">
-              <div className="kpi-primary">
-                <div className="kpi-hero-num">
-                  {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
-                </div>
-                <div className="kpi-hero-cap">
-                  {activeLensDesc.nounPlural} within {effectiveWalkMins} min{outsideCoverage && ' in available data'}
-                </div>
-              </div>
-
-              {kpi && (
-                <div className="kpi-meta-col tabular">
-                  {activeLensDesc.path === 'food' && (
-                    <>
-                      <div className="kpi-breakdown-line">
-                        <span className="kpi-breakdown-dot" data-kind="meals" aria-hidden="true" />
-                        <span><strong>{kpi.strictCount}</strong> meal venues</span>
-                      </div>
-                      <div className="kpi-breakdown-line">
-                        <span className="kpi-breakdown-dot" data-kind="other" aria-hidden="true" />
-                        <span><strong>{kpi.bobaCount ?? 0}</strong> boba ·{' '}
-                          <strong>{(kpi.coffeeCount ?? 0) + (kpi.bakerySweetCount ?? 0)}</strong> cafés/sweets</span>
-                      </div>
-                    </>
-                  )}
-                  <div title="Reachable venues not flagged as a chain; this can include venues with unknown ownership.">
-                    <strong>{kpi.indiePct.toFixed(1)}%</strong> not marked as chains
-                  </div>
-                  <div title="Reachable venues present in OpenStreetMap, including venues also present in other sources.">
-                    <strong>{kpi.osmBaselineCount}</strong> in OpenStreetMap
-                  </div>
-                </div>
-              )}
+            <div className="kpi-hero-num">
+              {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
             </div>
-
-            {kpi && kpi.reachableCount > 0 && activeLensDesc.path === 'food' && (
-              <div
-                className="seg-bar-thin"
-                aria-label={`${kpi.strictCount} strict meal venues and ${kpi.sweetCount} cafe, boba or sweet venues`}
-              >
-                {kpi.strictCount > 0 && (
-                  <div
-                    className="seg-bar-part"
-                    style={{
-                      width: `${(kpi.strictCount / kpi.reachableCount) * 100}%`,
-                      background: 'var(--poi-strict)',
-                    }}
-                  />
+            <div className="kpi-hero-cap">
+              {activeLensDesc.nounPlural} within a {effectiveWalkMins}-minute walk
+              {originLabel && <> from <strong data-short={originLabel.length <= 28 || undefined}>{originLabel}</strong></>}
+              {outsideCoverage && ', in available data'}
+            </div>
+            {kpi && (
+              <div className="kpi-breakdown tabular"
+                title={`${kpi.osmBaselineCount.toLocaleString()} of these places are in OpenStreetMap; the rest come from other sources.`}>
+                {activeLensDesc.path === 'food' && (
+                  <>
+                    <span><span className="kpi-breakdown-dot" data-kind="meals" aria-hidden="true" />
+                      <strong>{kpi.strictCount.toLocaleString()}</strong> meals</span>
+                    <span><span className="kpi-breakdown-dot" data-kind="other" aria-hidden="true" />
+                      <strong>{kpi.sweetCount.toLocaleString()}</strong> cafés, boba &amp; sweets</span>
+                  </>
                 )}
-                {kpi.sweetCount > 0 && (
-                  <div
-                    className="seg-bar-part"
-                    style={{
-                      width: `${(kpi.sweetCount / kpi.reachableCount) * 100}%`,
-                      background: 'var(--poi-broad)',
-                    }}
-                  />
-                )}
+                <span title="Reachable venues not flagged as a chain; this can include venues with unknown ownership.">
+                  <strong>{Math.round(kpi.indiePct)}%</strong> not marked as chains
+                </span>
               </div>
             )}
             {outsideCoverage && kpi && <div className="hint-text" role="status">
@@ -1281,7 +1246,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             {/* 1. Starting Border / Gate / Custom Pin */}
             <div className="ctrl-block origin-controls">
               <div className="ctrl-header origin-header">
-                <span>Walking start</span>
+                <span>Start from</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   {routingState?.origin.kind === 'custom' && (
                     <button
@@ -1341,12 +1306,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             {/* 2. Walk Budget Slider + Quick Chips + Compact Lunch Bell Button */}
             <div className="ctrl-block">
               <div className="ctrl-header">
-                <span>
-                  One-way walk:{' '}
-                  <strong style={{ color: 'var(--text)' }}>
-                    {effectiveWalkMins} min
-                  </strong>{' '}
-                  (≈ {metersLimit} m)
+                <span className="walk-label">
+                  Walk <strong>{effectiveWalkMins} min</strong>
+                  <span className="walk-meters">≈ {metersLimit.toLocaleString()} m one way</span>
                 </span>
                 <div
                   style={{
