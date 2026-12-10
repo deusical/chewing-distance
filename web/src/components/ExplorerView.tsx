@@ -75,6 +75,8 @@ import type {
   ThemeMode,
 } from '../types/data';
 
+const WALK_PRESETS = [5, 10, 15, 20, 25];
+
 export interface ExplorerViewProps {
   siteId: string;
   siteSummary: SiteSummary | undefined;
@@ -1016,6 +1018,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   ].filter(Boolean).join(' · ');
   const originDescription = routingState?.origin.description ??
     'Click anywhere on the map to drop a custom walking pin.';
+  // A shared link can carry any minute from 1 to 25; show it as its own chip
+  // so the current budget is always visible and selected.
+  const walkChoices = WALK_PRESETS.includes(walkMins)
+    ? WALK_PRESETS
+    : [...WALK_PRESETS, walkMins].sort((a, b) => a - b);
 
   const secondaryActiveCount =
     (ownershipMode !== 'all' ? 1 : 0) +
@@ -1230,6 +1237,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 className="select-input"
                 title={originDescription}
                 aria-label="Walking start: boundary, landmark or custom pin"
+                aria-describedby={originDescription ? 'explorer-origin-description' : undefined}
                 value={routingState?.origin.id ?? originId}
                 onChange={(e) => {
                   onChangeOrigin(e.target.value);
@@ -1262,8 +1270,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   </optgroup>
                 )}
               </select>
+              {originDescription && (
+                <span id="explorer-origin-description" className="visually-hidden">{originDescription}</span>
+              )}
               {routingState?.origin.kind === 'custom' && (
-                <button type="button" className="origin-reset-btn" onClick={handleResetToBorder}>
+                <button
+                  type="button"
+                  className="origin-reset-btn"
+                  aria-label="Reset start to boundary"
+                  title="Reset start to boundary"
+                  onClick={handleResetToBorder}
+                >
                   Reset
                 </button>
               )}
@@ -1271,9 +1288,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
             <div className="ctrl-row walk-controls">
               <span className="ctrl-row-label" aria-hidden="true">Walk</span>
-              <div className="walk-options" title={`≈ ${metersLimit.toLocaleString()} m one way`}>
+              <div
+                className="walk-options"
+                role="group"
+                aria-label="One-way walk time"
+                title={`≈ ${metersLimit.toLocaleString()} m one way`}
+              >
                 {!lunchMode &&
-                  [5, 10, 15, 20, 25].map((m) => (
+                  walkChoices.map((m) => (
                     <button
                       key={m}
                       type="button"

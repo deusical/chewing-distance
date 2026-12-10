@@ -176,14 +176,21 @@
 }
 .rankings-compact-coverage strong { color: var(--text); font-weight: 600; }
 .rankings-compact-coverage .rankings-legend { margin-left: auto; }
-.analysis-workspace-page .compare-cards-grid { gap: 0; padding-inline: var(--workspace-gutter); }
+/* Cards draw a line on their left and top; clipping the grid to its content
+   box hides the lines on the outer edges, so only interior dividers show
+   whether the cards sit in one row, two columns or a single stack. */
+.analysis-workspace-page .compare-cards-grid,
+.analysis-workspace-page .compare-cards-grid[data-count] {
+  gap: 0;
+  padding-inline: var(--workspace-gutter);
+  clip-path: inset(0 var(--workspace-gutter));
+}
 .analysis-workspace-page .compare-card {
   background: none;
   border: 0;
   border-radius: 0;
-  border-right: 1px solid var(--border);
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
 }
-.analysis-workspace-page .compare-card:last-child { border-right: 0; }
 .analysis-workspace-page { background: var(--surface-1); }
 .analysis-workspace-page .rankings-workspace { background: none; }
 .analysis-workspace-page .compare-card .own-tag { border: 0; padding: 0; }

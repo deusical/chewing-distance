@@ -1481,7 +1481,8 @@ html[data-theme='light'] .leaflet-control-attribution {
   input[type='search'],
   input[type='text'],
   input[type='number'],
-  select {
+  select,
+  .query-field .query-input {
     font-size: 16px;
   }
 
@@ -2477,4 +2478,18 @@ html[data-theme='light'] .leaflet-control-attribution {
     --workspace-split-seam: 0%;
   }
   .explorer-grid .leaflet-left .leaflet-control { margin-left: 16px; }
+}
+
+/* Narrow phones: the logo, three tabs (with the Compare count) and three
+   icon buttons must fit in 320px. */
+@media (max-width: 400px) {
+  .top-nav { gap: 10px; padding: 0 2px 0 10px; }
+  .top-nav .nav-tabs { gap: 12px; }
+  .top-nav .nav-tab { font-size: 13px; }
+  .cmd-trigger, .nav-icon-btn { width: 32px; }
+}
+@media (max-width: 350px) {
+  .top-nav { gap: 8px; }
+  .top-nav .nav-tabs { gap: 10px; }
+  .top-nav .brand-cluster { display: none; }
 }
