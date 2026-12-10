@@ -129,24 +129,24 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border-radius: var(--ui-radius-control);
-  background: var(--surface-2);
 }
 
 .rankings-column-switch .btn-sm {
-  min-height: 26px;
-  padding: 3px 8px;
+  min-height: var(--ui-control-height);
+  padding: 0 9px;
   border: 0;
   border-radius: var(--ui-radius-control);
-  background: transparent;
+  background: none;
   box-shadow: none;
+  color: var(--text-secondary);
 }
 
+.rankings-column-switch .btn-sm:hover { background: var(--surface-2); color: var(--text); }
+
 .rankings-column-switch .btn-sm[data-active='true'] {
-  background: var(--surface-1);
+  background: var(--accent-soft);
   color: var(--text);
-  box-shadow: none;
+  font-weight: 600;
 }
 
 @media (min-width: 1200px) {
@@ -555,17 +555,40 @@
   }
   .rankings-mobile-switch {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 6px var(--workspace-inset);
+    align-items: stretch;
+    gap: 20px;
+    padding: 0 var(--workspace-inset);
     border-bottom: 1px solid var(--border);
+  }
+  .rankings-mobile-switch .workspace-action {
+    position: relative;
+    min-height: 38px;
+    padding: 0 1px;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .rankings-mobile-switch .workspace-action svg { display: none; }
+  .rankings-mobile-switch .workspace-action:hover { background: none; color: var(--text); }
+  .rankings-mobile-switch .workspace-action[data-active='true'] { background: none; color: var(--text); }
+  .rankings-mobile-switch .workspace-action[data-active='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
   }
   .rankings-compact-coverage {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: baseline;
-    gap: 2px 8px;
+    gap: 2px 14px;
     padding: 5px var(--workspace-inset);
     border-bottom: 1px solid var(--border);
     color: var(--muted);

@@ -77,11 +77,12 @@
     display: flex;
     justify-content: space-between;
     width: 100%;
-    padding: 6px 8px;
+    padding: 0 2px;
     text-align: left;
     white-space: normal;
-    background: var(--surface-2);
+    background: none;
   }
+  .query-summary-toggle.workspace-action:hover { background: none; }
   .query-summary-toggle strong { color: var(--text); font-weight: 600; margin-left: 4px; }
   .query-summary-toggle svg { flex-shrink: 0; }
   .primary-query-fields { display: none; }
@@ -94,7 +95,8 @@
   .primary-query-fields .query-field { flex-direction: column; align-items: stretch; gap: 4px; }
   .primary-query-fields .query-input { width: 100%; }
   .rankings-query-actions { gap: 4px; }
-  .rankings-query-actions .workspace-action { flex: 1 1 0; }
+  .rankings-query-actions .workspace-action { flex: 0 0 auto; padding-inline: 2px 8px; }
+  .rankings-query-actions .rankings-export { margin-left: auto; }
   .rankings-query-actions .rankings-export { flex: 0 0 var(--workspace-control-height); padding: 0; }
   .rankings-query-actions .rankings-export > span, .query-columns-prefix { display: none; }
   .rankings-query-actions .query-field { margin: 0; flex: 1 1 100%; order: 1; }
@@ -197,3 +199,9 @@
 .analysis-workspace-page .compare-card .rank-pill { background: none; padding: 0; color: var(--muted); }
 .analysis-workspace-page .analysis-workspace-scroll { scrollbar-gutter: stable; }
 .analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content::after { display: none; }
+
+/* The rule above the query row runs edge to edge like every other divider. */
+.analysis-workspace-page .rankings-scope > .rankings-query-bar {
+  margin-inline: calc(-1 * var(--workspace-gutter));
+  padding-inline: var(--workspace-gutter);
+}

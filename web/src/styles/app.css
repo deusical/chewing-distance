@@ -1316,13 +1316,13 @@ html[data-theme='light'] .leaflet-control-attribution {
     justify-content: space-between;
     gap: 8px;
     min-height: var(--ui-control-height);
-    padding: 5px 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+    padding: 0 2px;
+    background: none;
+    border: 0;
     border-radius: var(--ui-radius-control);
     color: var(--text-secondary);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     text-align: left;
   }
@@ -1330,7 +1330,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   .filter-drawer-toggle:hover,
   .filter-drawer-toggle[data-open='true'],
   .filter-drawer-toggle[aria-expanded='true'] {
-    border-color: var(--border-strong);
     color: var(--text);
   }
 
@@ -1580,7 +1579,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   }
 
   .filter-drawer-toggle {
-    padding: 5px 9px;
     font-size: 11.5px;
   }
 
@@ -2352,11 +2350,11 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .collapsible-filters { gap: 8px; }
 
 /* Controls: a label column and one line per setting. Unselected options are plain text. */
-.ctrl-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ctrl-row-label { flex: 0 0 38px; font-size: 12px; color: var(--muted); }
+.ctrl-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.ctrl-row-label { flex: 0 0 38px; font-size: 12px; line-height: var(--ui-control-height); color: var(--muted); }
 .ctrl-row .select-input { flex: 1; min-width: 0; }
 .walk-options { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1; min-width: 0; }
-.explorer-sidebar .walk-options .chip-btn { padding: 0 7px; }
+.explorer-sidebar .walk-options .chip-btn { padding: 0 6px; }
 .explorer-sidebar .explorer-more-filters { flex-shrink: 0; }
 .explorer-sidebar .kpi-banner { padding-bottom: 12px; }
 
@@ -2372,7 +2370,7 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-sidebar .src-row { margin-top: 6px; }
 .origin-reset-btn {
   background: none; border: 0; color: var(--accent); cursor: pointer;
-  padding: 2px 4px; font: inherit; white-space: nowrap;
+  align-self: center; padding: 2px 4px; font: inherit; white-space: nowrap;
 }
 .origin-reset-btn:hover { text-decoration: underline; }
 .explorer-sidebar .lens-type-trigger strong { max-width: 72px; }
