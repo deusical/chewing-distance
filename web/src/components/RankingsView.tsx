@@ -612,8 +612,6 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
       ? profile.defaultLeaderboardTitle
       : `${profile.leaderboardPrefix} ${lensDesc.shortLabel} Leaderboard`;
   const studioTitle = profile.studioTitle;
-  const regionLabel =
-    profile.map === 'us' ? 'the US' : profile.map === 'fit' ? profile.title : `the ${profile.map.label}`;
 
   const primaryColHeader = measurementLabel(primaryHorizon);
   const primaryHeading = primaryHorizon === 'lunch_bell' ? 'Lunch walk'
@@ -956,76 +954,24 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               {onRetryTypeMetrics && <Button onClick={onRetryTypeMetrics}>Retry type data</Button>}
               {lensStatus === 'unavailable' && <Button  onClick={() => setLens(parentGroupLens)}>Use {getLensDescriptor(parentGroupLens).shortLabel}</Button>}
             </div>}
-            {/* Summary Stat Tiles (Proportional Figures per dataviz rules) */}
-            {summaryStats && (
-              <div className="stat-row rankings-summary">
-                <div className="stat-tile">
-                  <span className="stat-label">
-                    {siteNounLabel(profile, true, true)}
-                  </span>
-                  <span className="stat-value">{summaryStats.count}</span>
-                  <span className="stat-sub">
-                    {profile.title} · {lensDesc.shortLabel}
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="stat-label">
-                    {isTimeMeasure ? 'Shortest time' : primaryQuery.measure === 'count' ? 'Most reachable' : 'Highest value'}
-                  </span>
-                  <span className="stat-value">
-                    {formatQueryValue(summaryStats.topPrimaryVal, primaryQuery) ?? '—'}
-                  </span>
-                  <span className="stat-sub">
-                    {summaryStats.topPrimary
-                      ? `${summaryStats.topPrimary.short_name} (${summaryStats.topPrimary.city}, ${summaryStats.topPrimary.state})`
-                      : 'No available values'}
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="stat-label">
-                    {isTimeMeasure ? 'Median among reached' : primaryQuery.measure === 'count' ? 'Median reachable' : 'Median value'}
-                  </span>
-                  <span className="stat-value">
-                    {formatQueryValue(summaryStats.medianPrimary, primaryQuery) ?? '—'}
-                  </span>
-                  <span className="stat-sub">
-                    {measurementLabel(primaryHorizon)} · {lensDesc.shortLabel}
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="stat-label" title="Numeric values and targets not reached, out of the filtered sites">Coverage</span>
-                  <span className="stat-value">
-                    {summaryStats.knownPrimary + summaryStats.notReached}/{summaryStats.count}
-                  </span>
-                  <span className="stat-sub">
-                    {summaryStats.zeroPrimary} zero · {summaryStats.notReached > 0 && `${summaryStats.notReached} not reached · `}{summaryStats.count - summaryStats.knownPrimary - summaryStats.notReached} unavailable
-                  </span>
-                </div>
-              </div>
-            )}
-
-
             <div className="analysis-workspace-fill rankings-workspace-shell" data-layout={workspaceMode}>
               <div className="rankings-mobile-switch" role="group" aria-label="Visible panel">
                 <Button type="button" variant="quiet"  data-active={workspaceMode !== 'visual'} aria-pressed={workspaceMode !== 'visual'} onClick={() => { if (selectedSite) setRowReveal({id: selectedSite.id}); setWorkspaceMode('table'); }}><Table2 size={14} /> Leaderboard</Button>
                 <Button type="button" variant="quiet"  data-active={workspaceMode === 'visual'} aria-pressed={workspaceMode === 'visual'} onClick={() => setWorkspaceMode('visual')}>{studioMode === 'map' ? <Globe size={14} /> : <ScatterChart size={14} />} {studioMode === 'map' ? 'Map' : 'Chart'}</Button>
               </div>
               {summaryStats && <div className="rankings-compact-coverage">
-                <strong>{summaryStats.knownPrimary + summaryStats.notReached}/{summaryStats.count} evaluated</strong>
+                <span>{isTimeMeasure ? 'Median among reached' : 'Median'}{' '}
+                  <strong>{formatQueryValue(summaryStats.medianPrimary, primaryQuery) ?? '—'}</strong></span>
+                <span><strong>{summaryStats.knownPrimary + summaryStats.notReached}/{summaryStats.count} evaluated</strong></span>
                 <span>{summaryStats.zeroPrimary > 0 && `${summaryStats.zeroPrimary} zero · `}{summaryStats.notReached > 0 && `${summaryStats.notReached} not reached · `}{summaryStats.count - summaryStats.knownPrimary - summaryStats.notReached} unavailable</span>
+                <span className="rankings-legend" title={isTimeMeasure ? 'Times are rounded up to the indexed interval. A value above the evaluated limit means the target was not reached; unavailable data is distinct.' : 'Unavailable measurements are not counted as zero.'}>
+                  — = unavailable{isTimeMeasure && ' · > limit = not reached'}
+                </span>
               </div>}
               <div ref={workspaceRef} className="rankings-workspace" data-layout={workspaceMode} style={{ '--table-share': tableShare + '%' } as React.CSSProperties}>
             {/* Full Sortable Leaderboard Table */}
-            <section className="surface-card rankings-table-panel" hidden={workspaceMode === 'visual'}>
+            <section className="surface-card rankings-table-panel" aria-label={leaderboardTitle} hidden={workspaceMode === 'visual'}>
               <div className="card-header-row rankings-panel-header">
-                <div>
-                  <h2 className="card-title" title={lensDesc.fullLabel}>
-                    {leaderboardTitle}
-                  </h2>
-                  <p className="card-subtitle" title={isTimeMeasure ? "Times are rounded up to the indexed interval. A value above the evaluated limit means the target was not reached; unavailable data is distinct." : "Unavailable measurements are not counted as zero."}>
-                    — = unavailable{isTimeMeasure && ' · > limit = not reached'}{customColumns.length > 0 && workspaceMode === 'split' && ' · Expand for full width'}
-                  </p>
-                </div>
                 <div className="rankings-panel-actions">
                 <div className="rankings-column-mode" role="group" aria-label="Leaderboard columns">
                   <span className="rankings-column-mode-label">Columns</span>
@@ -1204,15 +1150,8 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
             </section>
               {workspaceMode === 'split' && <WorkspaceSplitHandle container={workspaceRef} value={tableShare} onChange={setTableShare} />}
             {/* Overview Map + Interactive SVG Scatter Plot Studio */}
-            {workspaceMode !== 'table' && <Panel className="rankings-visual-panel">
+            {workspaceMode !== 'table' && <Panel className="rankings-visual-panel" aria-label={studioTitle}>
               <div className="card-header-row rankings-panel-header">
-                <div>
-                  <h2 className="card-title" title={studioTitle}>Visualization</h2>
-                  <p className="card-subtitle" title={`Explore geographic density across ${regionLabel} or correlate walkability against other metrics`}>
-                    {profile.title} · {lensDesc.shortLabel}
-                  </p>
-                </div>
-
                 <div className="rankings-panel-actions">
                 <div
                   className="nav-tabs"

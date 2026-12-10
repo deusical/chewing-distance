@@ -33,17 +33,17 @@ for (const [index, width, height] of checks) {
         return { top, bottom, left: bounds.left - outer.left, right: outer.right - bounds.right,
           overflow, documentWidth: document.documentElement.scrollWidth };
       });
-      const gutter = width > 1180 ? 16 : width > 560 ? 12 : 10;
-      for (const edge of ['top','left','right'] as const)
-        expect(Math.abs(result[edge] - gutter), JSON.stringify(result)).toBeLessThanOrEqual(1);
+      // Flat pages run edge to edge: sections carry their own inner padding.
+      for (const edge of ['top', 'left'] as const)
+        expect(Math.abs(result[edge]), JSON.stringify(result)).toBeLessThanOrEqual(1);
+      expect(result.right, JSON.stringify(result)).toBeLessThanOrEqual(16); // at most the scrollbar
       expect(result.documentWidth).toBeLessThanOrEqual(width);
       const fit = width > 1180 && height >= 900 && name !== 'curves';
-      if (fit) expect(result.overflow).toBeLessThanOrEqual(1);
-      // Sparse data may not fill a normally scrolling page. The lower gutter is
-      // exact at the end of an overflowing or fit-to-viewport workspace;
-      // otherwise it is a minimum, not a demand for artificial stretching.
-      if (fit || result.overflow > 1)
-        expect(Math.abs(result.bottom - gutter), JSON.stringify(result)).toBeLessThanOrEqual(1);
-      else expect(result.bottom, JSON.stringify(result)).toBeGreaterThanOrEqual(gutter - 1);
+      if (fit) {
+        expect(result.overflow).toBeLessThanOrEqual(1);
+        expect(Math.abs(result.bottom), JSON.stringify(result)).toBeLessThanOrEqual(1);
+      } else {
+        expect(result.bottom, JSON.stringify(result)).toBeGreaterThanOrEqual(-1);
+      }
     });
 }

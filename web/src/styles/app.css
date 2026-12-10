@@ -749,42 +749,7 @@ input:focus-visible,
   white-space: nowrap;
 }
 
-/* Cards, Stat Tiles & Tables (Rankings + Compare) */
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-
-.stat-tile {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 13px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.stat-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.stat-value {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text);
-  line-height: 1.15;
-}
-
-.stat-sub {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
+/* Cards & Tables (Rankings + Compare) */
 
 .card-header-row {
   display: flex;
@@ -1221,7 +1186,6 @@ html[data-theme='light'] .leaflet-control-attribution {
     grid-template-columns: 375px 1fr;
   }
 
-
 }
 
 @media (max-width: 1080px) {
@@ -1465,7 +1429,6 @@ html[data-theme='light'] .leaflet-control-attribution {
 
 }
 
-
 /* ==========================================================================
    Tier 4: Mobile Phones (<= 680px) — Fixed Bottom Tab Bar & iOS Ergonomics
    ========================================================================== */
@@ -1550,20 +1513,6 @@ html[data-theme='light'] .leaflet-control-attribution {
 
   .cmd-row {
     padding: 10px;
-  }
-
-  /* Responsive cards, filter bar & stat tiles */
-  .stat-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .stat-tile {
-    padding: 11px 12px;
-  }
-
-  .stat-value {
-    font-size: 22px;
   }
 
   .surface-card {
@@ -1705,14 +1654,10 @@ html[data-theme='light'] .leaflet-control-attribution {
   .top-nav .nav-tab { font-size: 13px; }
   .nav-actions { gap: 0; }
 
-
   .surface-card {
     padding: 11px 11px;
   }
 
-  .stat-row {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ==========================================================================

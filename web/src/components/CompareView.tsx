@@ -582,15 +582,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
         {/* Top Picker & Mode Controls */}
         <section className="surface-card compare-control-card">
           <div className="card-header-row">
-            <div>
-              <h2 className="card-title">
-                Compare places
-              </h2>
-              <p className="card-subtitle">
-                {compareMode === 'maps' ? 'Two places at the same walking budget' : 'Curves: 2–4 places · Maps: 2 places'}
-              </p>
-            </div>
-
             <label className="compare-preset-control">
               <span>Preset</span>
               <select
@@ -757,12 +748,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
           selectedSeries.length === 2 ? (
             <section className="analysis-workspace-fill compare-spatial-section">
               <div className="compare-spatial-toolbar surface-card">
-                <div>
-                  <h3 className="card-title">Walking reach</h3>
-                  <p className="card-subtitle">
-                    Matched scale on reset · independent pan &amp; zoom
-                  </p>
-                </div>
                 <div className="compare-spatial-toolbar-controls">
                   <div className="compare-walk-budget" role="group" aria-label="Walking budget">
                     <span>Walk</span>
@@ -907,9 +892,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 width: '100%',
                 height: 'auto',
                 display: 'block',
-                background: 'var(--chart-surface)',
-                borderRadius: 10,
-                border: '1px solid var(--border)',
                 cursor: 'crosshair',
                 touchAction: 'pan-y',
               }}
@@ -1196,11 +1178,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
         </section>
 
-        <section className="surface-card compare-milestones-panel" aria-labelledby="compare-milestones-heading">
-          <div className="compare-milestones-heading">
-            <h3 id="compare-milestones-heading" className="card-title">Exact walk-time counts</h3>
-            <p className="card-subtitle">{lensDesc.shortLabel} · {originMode === 'border' ? 'Boundary' : 'Main point'}</p>
-          </div>
+        <section className="surface-card compare-milestones-panel" aria-label="Exact walk-time counts">
           <div className="compare-milestones-scroll">
             <table className="compare-milestones-table">
               <caption className="compare-visually-hidden">Reachable {lensDesc.shortLabel} from each {originMode === 'border' ? 'boundary' : 'main point'} at five walking durations. A dash indicates unavailable data.</caption>

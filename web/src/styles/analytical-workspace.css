@@ -144,3 +144,55 @@
 .rankings-full-table .col-requirements { min-width: 100px; font-size: 12px; }
 .col-requirements[data-result='pass'] { color: var(--accent); }
 .col-requirements[data-result='fail'], .col-requirements[data-result='unavailable'] { color: var(--muted); }
+
+/* Flat analytical pages: one canvas whose sections are divided by lines,
+   never cards inside cards. Loaded last so it settles any earlier panel chrome. */
+.analysis-workspace-page { --workspace-gap: 0px; }
+.analysis-workspace-page .analysis-workspace-content { width: 100%; padding-block: 0; }
+.analysis-workspace-page .surface-card,
+.analysis-workspace-page .rankings-workspace-shell {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.analysis-workspace-page .analysis-workspace-content > .surface-card,
+.analysis-workspace-page .compare-spatial-toolbar {
+  padding: 12px var(--workspace-gutter);
+  border-bottom: 1px solid var(--border);
+}
+.analysis-workspace-page .rankings-workspace-shell { border-top: 0; }
+.analysis-workspace-page .rankings-workspace > .surface-card { padding-inline: var(--workspace-gutter); }
+.analysis-workspace-page .rankings-workspace[data-layout='split'] .rankings-table-panel { border-right: 1px solid var(--border); }
+.rankings-compact-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 8px var(--workspace-gutter);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.rankings-compact-coverage strong { color: var(--text); font-weight: 600; }
+.rankings-compact-coverage .rankings-legend { margin-left: auto; }
+.analysis-workspace-page .compare-cards-grid { gap: 0; padding-inline: var(--workspace-gutter); }
+.analysis-workspace-page .compare-card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+}
+.analysis-workspace-page .compare-card:last-child { border-right: 0; }
+.analysis-workspace-page { background: var(--surface-1); }
+.analysis-workspace-page .rankings-workspace { background: none; }
+.analysis-workspace-page .lens-picker .chip-btn { font-weight: 500; }
+.analysis-workspace-page .lens-picker .chip-btn:not([aria-pressed='true']):not([data-active='true']) {
+  border-color: transparent;
+  background: none;
+}
+.analysis-workspace-page .lens-picker .chip-btn:not([aria-pressed='true']):not([data-active='true']):hover { background: var(--surface-2); }
+.analysis-workspace-page .compare-card .own-tag { border: 0; padding: 0; }
+.analysis-workspace-page .compare-card .rank-pill { background: none; padding: 0; color: var(--muted); }
+.analysis-workspace-page .analysis-workspace-scroll { scrollbar-gutter: stable; }
+.analysis-workspace-page[data-fit-viewport='true'] .analysis-workspace-content::after { display: none; }
