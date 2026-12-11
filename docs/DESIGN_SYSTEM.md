@@ -38,6 +38,9 @@ are convenient for automated component inspection.
   are fill only, like chips; the outline appears on hover and focus. Do not
   add icons beside fields or one-off input styles. The command palette input
   is the only borderless field: the whole dialog header is its box.
+- Never render a native `<select>`: its open list is drawn by the platform
+  and ignores the theme. Use `Select` (Base UI), which takes the same
+  `<option>`/`<optgroup>` children and opens the app's own list.
 - Use semantic colors and shared spacing/radius tokens. Accent color signals
   focus, selection and interaction, not decoration. Keep one visible focus ring.
 - Use one panel surface and one separation line. View CSS owns placement, not

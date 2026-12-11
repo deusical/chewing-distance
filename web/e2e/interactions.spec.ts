@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { test, expect } from './support/test';
+import { test, expect, chooseOption } from './support/test';
 
 const rows = (page: Page) => page.locator('.rankings-table-scroll tbody tr').filter({ has: page.locator('td.col-primary-metric') });
 const params = (page: Page) => new URL(page.url()).searchParams;
@@ -115,21 +115,23 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
   await expect(rows(page).filter({ hasText: 'Fixture Positive' }).locator('td.col-requirements')).toHaveText('Match');
   await expect(rows(page).filter({ hasText: 'Fixture Zero' }).locator('td.col-requirements')).toHaveText('Fail');
   await expect(rows(page).filter({ hasText: 'Fixture Missing' }).locator('td.col-requirements')).toHaveText('Unknown');
-  const counts = await filter.locator('option').evaluateAll(opts => opts.map(o => ({
-    value: (o as HTMLOptionElement).value, count: Number(o.textContent?.match(/\((\d+)\)/)?.[1]),
+  await filter.click();
+  const counts = await page.locator('.ui-select-item').evaluateAll(items => items.map(o => ({
+    value: o.getAttribute('data-value')!, count: Number(o.textContent?.match(/\((\d+)\)/)?.[1]),
   })));
+  await page.keyboard.press('Escape');
   expect(counts.filter(c => c.value !== 'all').reduce((sum, c) => sum + c.count, 0)).toBe(total);
   for (const [value, label] of [['pass', 'Match'], ['fail', 'Fail'], ['unavailable', 'Unknown']] as const) {
-    await filter.selectOption(value);
+    await chooseOption(filter, value);
     await expect(rows(page)).toHaveCount(counts.find(c => c.value === value)!.count);
     for (const outcome of await outcomes.allTextContents()) expect(outcome.trim()).toBe(label);
   }
-  await filter.selectOption('all');
+  await chooseOption(filter, 'all');
   await expect(rows(page)).toHaveCount(total);
   await page.getByRole('button', { name: 'Custom columns', exact: true }).click();
   const columns = page.getByRole('region', { name: 'Custom columns' });
   await columns.getByRole('button', { name: 'Add column' }).click();
-  await columns.getByRole('combobox', { name: 'Measure' }).selectOption('nearest');
+  await chooseOption(columns.getByRole('combobox', { name: 'Measure' }), 'nearest');
   await setNumber(page, 'Within (min)', '25');
   await columns.getByRole('button', { name: 'Edit column c1' }).click();
   await columns.getByRole('button', { name: 'Close analysis editor' }).click();
@@ -156,7 +158,7 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
   expect(csv).toContain('fixture_positive,Fixture Positive,Test City,CA,2,known,places,,,0.5,known,minutes,0.5,25,pass,2,pass,2,pass');
   expect(csv).toContain('fixture_zero,Fixture Zero,Test City,CA,0,known,places,,,,not_reached,minutes,0.5,25,fail,0,fail,0,fail');
   expect(csv).toContain('fixture_missing,Fixture Missing,Test City,CA,,unavailable,places,,,,unavailable,minutes,,,unavailable,,unavailable,,unavailable');
-  await filter.selectOption('pass');
+  await chooseOption(filter, 'pass');
   const matches = counts.find(c => c.value === 'pass')!.count;
   await expect(rows(page)).toHaveCount(matches);
   await expect.poll(() => params(page).get('rfilter')).toBe('pass');
@@ -171,7 +173,7 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
   await expect(header).toHaveAttribute('aria-sort', 'ascending');
   await expect(rows(page)).toHaveCount(matches);
   expect(page.url()).toBe(before);
-  await expect(filter).toHaveValue('pass');
+  await expect(filter).toHaveAttribute('data-value', 'pass');
   await expect(page.getByRole('button', { name: 'Requirements (2)' })).toBeVisible();
 });
 
@@ -189,18 +191,18 @@ test('primary query changes map, scatter and ascending sort together', async ({ 
   const picker = page.getByRole('group', { name: 'Primary measurement' });
   const measure = picker.getByRole('combobox', { name: 'Measure', exact: true });
   if (!(await measure.isVisible())) await picker.getByRole('button', { name: /Measure/ }).click();
-  await measure.selectOption('nearest');
+  await chooseOption(measure, 'nearest');
   await expect.poll(() => params(page).get('rhorizon')).toBe('nearest:boundary:25');
   await expect(page.locator('th.col-primary-metric')).toHaveAttribute('aria-sort', 'ascending');
-  await expect(page.getByLabel('Map metric')).toHaveValue('border_10m_broad');
+  await expect(page.getByLabel('Map metric')).toHaveAttribute('data-value', 'border_10m_broad');
   await page.getByRole('tab', { name: 'Scatter' }).click();
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Nearest"]')).toBeVisible();
-  await measure.selectOption('time_to_count');
-  await picker.getByRole('combobox', { name: 'Target places' }).selectOption('5');
+  await chooseOption(measure, 'time_to_count');
+  await chooseOption(picker.getByRole('combobox', { name: 'Target places' }), '5');
   await expect.poll(() => params(page).get('rhorizon')).toBe('time_to_count:boundary:25:5');
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Time to 5"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Map' }).click();
-  await expect(page.getByLabel('Map metric').locator('option:checked')).toContainText('Time to 5');
+  await expect(page.getByLabel('Map metric')).toContainText('Time to 5');
 });
 
 test('supplementary measurement failure is contextual and retryable', async ({ page }) => {
@@ -216,7 +218,7 @@ test('supplementary measurement failure is contextual and retryable', async ({ p
   expect(requests).toBe(0);
 
   const measure = page.getByRole('group', {name:'Primary measurement'}).getByRole('combobox', {name:'Measure',exact:true});
-  await measure.selectOption('nearest');
+  await chooseOption(measure, 'nearest');
   await expect(page.getByText('Detailed arrival data could not be loaded.', {exact:false})).toBeVisible();
   expect(requests).toBe(1);
   await expect(rows(page).filter({hasText:'Fixture Positive'}).locator('td.col-primary-metric')).toHaveText('1 min');
@@ -230,7 +232,7 @@ test('supplementary measurement failure is contextual and retryable', async ({ p
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.getByText('Detailed arrival data is not published for this release.', {exact:false})).toBeVisible();
   await expect(page.getByRole('button', {name:'Retry arrival data'})).toHaveCount(0);
-  await measure.selectOption('count');
+  await chooseOption(measure, 'count');
   await expect(page.getByText('Detailed arrival data', {exact:false})).toHaveCount(0);
   expect(requests).toBe(3);
 });

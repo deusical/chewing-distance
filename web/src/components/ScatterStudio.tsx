@@ -1,6 +1,6 @@
 import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Field } from './ui/Controls';
+import { Field, Select } from './ui/Controls';
 import {
   computeLogTicks,
   compactMeasurementLabel,
@@ -451,32 +451,30 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
           }}
         >
           <Field label="X-Axis" className="rankings-scatter-axis-field">
-            <select
-              className="select-input"
+            <Select
               value={effectiveX}
-              onChange={(e) => onChangeX(e.target.value as ScatterXMetric)}
+              onValueChange={(value) => onChangeX(value as ScatterXMetric)}
             >
               {xOptions.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
 
           <Field label="Y-Axis" className="rankings-scatter-axis-field">
-            <select
-              className="select-input"
+            <Select
               value={effectiveY}
               title={yLabel}
-              onChange={(e) => onChangeY(e.target.value as ScatterYMetric)}
+              onValueChange={(value) => onChangeY(value as ScatterYMetric)}
             >
               {yOptions.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.id === 'border_10m_broad' ? `Primary: ${compactMeasurementLabel(primaryHorizon)}` : o.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
 
           <div

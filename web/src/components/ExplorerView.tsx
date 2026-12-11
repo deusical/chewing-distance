@@ -1143,14 +1143,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       </Button>}>
       <div className="explorer-advanced-fields">
         <Field label="Ownership">
-          <Select value={ownershipMode} onChange={e => onChangeOwnership(e.target.value as OwnershipMode)}>
+          <Select aria-label="Ownership" value={ownershipMode} onValueChange={v => onChangeOwnership(v as OwnershipMode)}>
             <option value="all">All</option>
             <option value="indie">Not marked as chains</option>
             <option value="chain">Chains</option>
           </Select>
         </Field>
         <Field label="Data source">
-          <Select value={srcFilter} onChange={e => onChangeSrcFilter(e.target.value as SourceFilter)}>
+          <Select aria-label="Data source" value={srcFilter} onValueChange={v => onChangeSrcFilter(v as SourceFilter)}>
             <option value="all">All sources</option>
             <option value="osm">OSM</option>
             <option value="overture">Overture</option>
@@ -1362,14 +1362,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           <div id="explorer-walk-controls" className="collapsible-filters" data-open={filtersOpen}>
             <div className="ctrl-row origin-controls">
               <Field label="From" className="origin-field">
-              <select
-                className="select-input"
+              <Select
                 title={originDescription}
                 aria-label="From: boundary, landmark or custom pin"
                 aria-describedby={originDescription ? 'explorer-origin-description' : undefined}
                 value={routingState?.origin.id ?? originId}
-                onChange={(e) => {
-                  onChangeOrigin(e.target.value);
+                onValueChange={(value) => {
+                  onChangeOrigin(value);
                 }}
                 disabled={!site}
               >
@@ -1398,7 +1397,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     </option>
                   </optgroup>
                 )}
-              </select>
+              </Select>
               </Field>
               {originDescription && (
                 <span id="explorer-origin-description" className="visually-hidden">{originDescription}</span>

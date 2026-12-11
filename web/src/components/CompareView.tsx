@@ -1,4 +1,4 @@
-import { Button, Field, LabeledSwitch, SegmentedControl } from './ui/Controls';
+import { Button, Field, LabeledSwitch, SegmentedControl, Select } from './ui/Controls';
 import { AnchoredPopover } from './ui/Overlays';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import React, {
@@ -238,7 +238,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const plotWrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const pickerInputRef = useRef<HTMLInputElement>(null);
-  const presetRef = useRef<HTMLSelectElement>(null);
+  const presetRef = useRef<HTMLButtonElement>(null);
   const focusPresetAfterAdd = useRef(false);
   const hasSelectedSites = compareIds.some((id) => sites.some((site) => site.id === id));
 
@@ -701,13 +701,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
               )}
             </div>
             <Field label="Preset" className="compare-preset-control">
-              <select
+              <Select
                 ref={presetRef}
-                className="select-input"
                 value={activePresetValue}
-                onChange={(event) => {
-                  if (!event.target.value) return;
-                  onSetCompareIds(event.target.value.split(','));
+                onValueChange={(value) => {
+                  if (!value) return;
+                  onSetCompareIds(value.split(','));
                 }}
                 aria-label="Replace comparison selection with a preset"
               >
@@ -717,7 +716,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     {preset.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
               options={[

@@ -15,7 +15,7 @@ export function QuerySelect({ label, ariaLabel, value, onChange, children }: {
   onChange: (value: string) => void; children: ReactNode;
 }) {
   return <Field label={label}>
-    <Select className="query-input" aria-label={ariaLabel} value={value} onChange={e => onChange(e.target.value)}>
+    <Select className="query-input" aria-label={ariaLabel} value={value} onValueChange={onChange}>
       {children}
     </Select>
   </Field>;

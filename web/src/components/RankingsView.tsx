@@ -1,4 +1,4 @@
-import { Button, Panel, Toolbar } from './ui/Controls';
+import { Button, Panel, Select, Toolbar } from './ui/Controls';
 import { useMediaQuery } from '../utils/useMediaQuery';
 import { MeasurementPicker } from './MeasurementPicker';
 import { QuerySelect } from './QueryFields';
@@ -726,10 +726,10 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               );
             })}</div>}
             {secondarySlices.length > 0 && (
-              <select
-                className="select-input rankings-more-cohorts"
+              <Select
+                className="rankings-more-cohorts"
                 value={secondarySelectValue}
-                onChange={(e) => setSlice(e.target.value || 'all')}
+                onValueChange={(value) => setSlice(value || 'all')}
                 aria-label={profile.moreSlicesLabel}
               >
                 <option value="">{profile.moreSlicesLabel}</option>
@@ -744,29 +744,28 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             )}
-            <select
-              className="select-input rankings-cohort-select"
+            <Select
+              className="rankings-cohort-select"
               aria-label="Filter by group"
               value={primaryPills.find((p) => normSlice === p.id || normSlice === p.manifestSliceId)?.id ?? (secondarySelectValue || 'all')}
-              onChange={(e) => setSlice(e.target.value)}
+              onValueChange={(value) => setSlice(value)}
             >
               {primaryPills.map((p) => <option key={p.id} value={p.id}>{p.id === 'all' ? `All ${nounPlural}` : p.label}</option>)}
               {secondarySlices.map((sl) => <option key={sl.id} value={normalizeSliceId(sl.id)}>{sl.label}</option>)}
-            </select>
+            </Select>
           </div>}
 
             <div
               className="rankings-scope-search"
             >
               {districtOptions.length > 0 && (
-                <select
-                  className="select-input"
+                <Select
                   style={{ width: 'auto' }}
                   value={districtSelectValue}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onValueChange={(value) => {
+                    const val = value;
                     setSlice(val === 'ALL' ? 'all' : val);
                   }}
                   aria-label="Filter by district"
@@ -777,15 +776,14 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       {d.label} ({d.count})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
 
               {profile.stateFilter && (
-                <select
-                  className="select-input"
+                <Select
                   style={{ width: 'auto' }}
                   value={stateFilter}
-                  onChange={(e) => setStateFilter(e.target.value)}
+                  onValueChange={(value) => setStateFilter(value)}
                   aria-label="Filter by US state"
                 >
                   <option value="ALL">
@@ -796,7 +794,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       {st} ({cnt})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
 
               <input
