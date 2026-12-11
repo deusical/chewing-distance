@@ -280,11 +280,34 @@
   box-shadow: inset 0 -1px var(--border);
 }
 
+/* Rank and name stay pinned together while the metrics scroll sideways. */
+.rankings-workspace .rankings-table-scroll .data-table {
+  --rank-col-w: 48px;
+}
+
+.rankings-workspace .rankings-table-scroll .data-table .rank-col {
+  box-sizing: border-box;
+  width: var(--rank-col-w);
+  min-width: var(--rank-col-w);
+  max-width: var(--rank-col-w);
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.rankings-workspace .rankings-table-scroll .data-table thead .rank-col {
+  z-index: 4;
+}
+
+.data-table td.rank-col {
+  background: var(--surface-1);
+}
+
 .rankings-workspace .rankings-table-scroll .data-table .sticky-col {
   min-width: 160px;
   max-width: 220px;
   position: sticky;
-  left: 0;
+  left: var(--rank-col-w);
   z-index: 2;
   border-right: 0;
   box-shadow: inset -1px 0 var(--border);
@@ -436,6 +459,15 @@
   .rankings-workspace .rankings-scatter-chart {
     flex-shrink: 0;
   }
+}
+
+.rankings-map-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  display: flex;
+  gap: 6px;
 }
 
 .rankings-map-key {
@@ -656,8 +688,8 @@
   .rankings-workspace .mini-bar-track {
     display: none;
   }
-  .rankings-workspace .rankings-compact-table .rank-col {
-    width: 34px !important;
+  .rankings-workspace .rankings-table-scroll .rankings-compact-table {
+    --rank-col-w: 34px;
   }
   .rankings-workspace .rankings-compact-table .num:not(.rank-col) {
     width: 76px;

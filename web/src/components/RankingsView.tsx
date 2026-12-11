@@ -1006,8 +1006,8 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                 <table className={`data-table${fullColumns || customColumns.length || requirements.length ? ' rankings-full-table' : ' rankings-compact-table'}${analyticalKeyColumns ? ' rankings-analytical-key-table' : ''}`} style={analyticalKeyColumns ? { minWidth: `max(100%, ${analyticalMinWidth}px)` } : undefined} data-sort={sortCol}>
                   <thead>
                     <tr>
-                      <th className="num rank-col" style={{ width: 46 }}>
-                        <span title="Position in the current sort order">Row</span>
+                      <th className="num rank-col">
+                        <span title="Rank in the current sort order">Rank</span>
                       </th>
                       <th
                         className="sortable sticky-col"

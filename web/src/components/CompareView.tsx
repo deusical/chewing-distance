@@ -602,9 +602,15 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 ))}
               </select>
             </label>
+            <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
+              options={[
+                { value: 'curves', label: <><LineChart size={13} /> Curves</> },
+                { value: 'maps', label: <><MapIcon size={13} /> Maps</>, disabled: selectedSeries.length !== 2,
+                  title: selectedSeries.length === 2 ? 'Compare two places spatially' : 'Maps compares exactly two places' },
+              ]} />
           </div>
 
-          {/* Active School Chips + Add School Picker + Origin & Refine Lens Controls */}
+          {/* Selected places + Add place */}
           <div className="compare-control-row">
             <div className="compare-selection">
               {selectedSeries.map((s) => (
@@ -717,20 +723,16 @@ export const CompareView: React.FC<CompareViewProps> = ({
               )}
             </div>
 
-            {/* Workspace + Origin Mode */}
-            <div className="compare-mode-controls">
-              <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
-                options={[
-                  { value: 'curves', label: <><LineChart size={13} /> Curves</> },
-                  { value: 'maps', label: <><MapIcon size={13} /> Maps</>, disabled: selectedSeries.length !== 2,
-                    title: selectedSeries.length === 2 ? 'Compare two places spatially' : 'Maps compares exactly two places' },
-                ]} />
-              <SegmentedControl label="Origin mode" value={originMode} onChange={onChangeOriginMode}
-                options={[{ value: 'border', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />
+          </div>
 
-            </div>
-
+          {/* What to count, and where each walk starts */}
+          <div className="compare-measure-row">
             <LensPicker lens={lens} onChangeLens={onChangeLens} variant="bar" />
+            <div className="compare-origin-control">
+              <span className="ctrl-row-label" aria-hidden="true">From</span>
+              <SegmentedControl label="Walk from" value={originMode} onChange={onChangeOriginMode}
+                options={[{ value: 'border', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />
+            </div>
           </div>
         </section>
 

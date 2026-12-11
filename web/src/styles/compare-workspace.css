@@ -5,7 +5,6 @@
 
 .compare-page .compare-control-row,
 .compare-page .compare-selection,
-.compare-page .compare-mode-controls,
 .compare-page .compare-curve-heading,
 .compare-page .compare-curve-controls {
   display: flex;
@@ -22,6 +21,32 @@
 
 .compare-page .compare-control-row {
   padding-top: 4px;
+}
+
+/* Categories and the walk start share a row; the start keeps its label so
+   it never reads as more options of the category bar or the view switch. */
+.compare-page .compare-measure-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 20px;
+  min-width: 0;
+}
+
+.compare-page .compare-measure-row > .lens-picker {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.compare-page .compare-origin-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.compare-page .compare-origin-control > .ctrl-row-label {
+  flex: none;
 }
 
 .compare-page .compare-selection-chip {
@@ -574,6 +599,8 @@
 
   .compare-page .compare-control-card > .card-header-row { align-items: center; gap: 8px; }
   .compare-page .compare-control-card > .card-header-row > div { flex: 1 1 150px; min-width: 0; }
+  .compare-page .compare-control-card > .card-header-row > .compare-view-switch { flex: none; }
+  .compare-page .compare-measure-row > .lens-picker { flex-basis: 100%; }
 
   .compare-preset-control > span {
     display: none;
