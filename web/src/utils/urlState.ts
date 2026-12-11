@@ -34,6 +34,8 @@ export interface UrlAppState {
   breakMins: number;
   dwellMins: number;
   showCircle: boolean;
+  /** Explorer's Insights panel is open. */
+  insights: boolean;
   compareIds: string[];
   compareOriginMode: 'border' | 'point';
   compareScale: ScaleMode;
@@ -137,6 +139,7 @@ export const DEFAULT_APP_STATE: UrlAppState = {
   breakMins: 40,
   dwellMins: 15,
   showCircle: false,
+  insights: false,
   compareIds: DEFAULT_COMPARE_IDS,
   compareOriginMode: 'border',
   compareScale: 'linear',
@@ -327,6 +330,7 @@ export function parseUrlState(search: string): UrlAppState {
       : DEFAULT_APP_STATE.dwellMins;
 
   const showCircle = params.get('moat') === '1';
+  const insights = params.get('insights') === '1';
 
   const rawCompare = params.get('compare');
   const compareIds = rawCompare
@@ -417,6 +421,7 @@ export function parseUrlState(search: string): UrlAppState {
     breakMins,
     dwellMins,
     showCircle,
+    insights,
     compareIds,
     compareOriginMode,
     compareScale,
@@ -482,6 +487,7 @@ export function buildUrlSearch(state: UrlAppState): string {
     params.set('dwell', String(state.dwellMins));
   }
   if (state.showCircle) params.set('moat', '1');
+  if (state.insights && state.view === 'map') params.set('insights', '1');
   if (state.view === 'compare') {
     params.set('compare', state.compareIds.join(','));
   }
