@@ -2308,6 +2308,10 @@ html[data-theme='light'] .leaflet-control-attribution {
 
 /* Explorer side panel: an open layout where spacing, not boxes, groups things. */
 .explorer-sidebar .sb-controls { padding: 12px 16px 6px; gap: 10px; }
+/* What to count, then where the walk starts and how far: two groups. */
+@media (min-width: 961px) {
+  .explorer-sidebar .sb-controls > .collapsible-filters { margin-top: 8px; }
+}
 .explorer-sidebar .campus-picker-card {
   padding: 0;
   background: none;
@@ -2565,7 +2569,7 @@ html[data-theme='light'] .leaflet-control-attribution {
 .insights-lead { margin: 0 0 10px; line-height: 1.45; color: var(--text-secondary); }
 .insights-lead strong { color: var(--text); font-weight: 650; }
 
-.insights-domain + .insights-domain { margin-top: 6px; }
+.insights-domain + .insights-domain { margin-top: 12px; }
 .insights-row {
   appearance: none;
   width: 100%;

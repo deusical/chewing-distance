@@ -457,13 +457,13 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
           </select>
         </div>
 
-        {/* Sequential Single-Hue Legend + Hawaii Quick Jump + Reset View */}
+        {/* Map key; the view buttons float on the map itself */}
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 10,
+            gap: '6px 14px',
           }}
         >
           {scaleBounds.known > 0 && <div
@@ -501,47 +501,37 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
               <span className="rankings-cluster-key-short">Clusters</span>
             </span>
           </span>
-
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            {hasHawaii && (
-              <Button
-                type="button"
-
-                onClick={() =>
-                  mapRef.current?.setView(HAWAII_CENTER, HAWAII_ZOOM)
-                }
-                title="Jump to Hawaii campuses"
-              >
-                <span>Hawaii</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-
-              aria-label={resetViewLabel}
-              title={resetViewLabel}
-              onClick={() => {
-                if (mapRef.current) showHomeView(mapRef.current, profile, sites);
-              }}
-            >
-              <RotateCcw size={12} />
-              <span className="rankings-map-reset-label">
-                {resetViewLabel}
-              </span>
-            </Button>
-          </div>
         </div>
       </div>
 
       <div
         className="rankings-map-stage"
         style={{
-          position: 'relative',
           width: '100%',
           overflow: 'hidden',
         }}
       >
         <div ref={hostRef} className="leaflet-host" />
+        <div className="rankings-map-actions">
+          {hasHawaii && (
+            <Button
+              onClick={() => mapRef.current?.setView(HAWAII_CENTER, HAWAII_ZOOM)}
+              title="Jump to Hawaii campuses"
+            >
+              Hawaii
+            </Button>
+          )}
+          <Button
+            aria-label={resetViewLabel}
+            title={resetViewLabel}
+            onClick={() => {
+              if (mapRef.current) showHomeView(mapRef.current, profile, sites);
+            }}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span className="rankings-map-reset-label">{resetViewLabel}</span>
+          </Button>
+        </div>
       </div>
 
 
