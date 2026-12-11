@@ -16,23 +16,23 @@
   min-width: 0;
 }
 .rankings-scope-main { justify-content: flex-start; }
+.rankings-scope-search .rankings-search-input { flex: 0 1 205px; width: 205px; }
 .collection-picker { flex: 0 1 320px; min-width: 0; max-width: 100%; }
 .collection-picker-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--workspace-control-height, var(--ui-control-height));
-  padding: 0 10px; border: 1px solid var(--border); border-radius: var(--ui-radius-control);
+  padding: 0 10px; border: 1px solid transparent; border-radius: var(--ui-radius-control);
   color: var(--text); background: var(--surface-2); font: inherit; cursor: pointer;
 }
 .collection-picker-trigger strong { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collection-picker-trigger svg, .collection-picker-count { flex-shrink: 0; color: var(--muted); }
 .collection-picker-count { font-size: 11px; }
-.collection-picker-trigger:hover { border-color: var(--accent); }
+.collection-picker-trigger:hover { border-color: var(--border-strong); }
 .collection-picker-trigger[aria-expanded='true'] { border-color: var(--accent); }
 .collection-picker-trigger[aria-expanded='true'] > svg:last-child { transform: rotate(180deg); }
 .collection-picker-popover { overflow: hidden; }
 .collection-picker-content { display: flex; flex-direction: column; max-height: min(440px, var(--available-height, 440px)); min-height: 0; }
 .collection-picker-search { position: relative; margin: 8px; flex-shrink: 0; }
-.collection-picker-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.collection-picker-search .search-box { width: 100%; min-height: 36px; padding-left: 32px; }
+.collection-picker-search .search-box { width: 100%; min-height: 36px; }
 .collection-picker-results { overflow-y: auto; min-height: 0; padding: 5px 8px 8px; border-top: 1px solid var(--border); scrollbar-width: thin; overscroll-behavior: contain; }
 .collection-picker-option { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: var(--ui-radius-control); min-height: 40px; padding: 8px; cursor: pointer; }
 .collection-picker-option > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -578,13 +578,7 @@
     gap: 5px;
     margin-left: 0;
   }
-  .rankings-scope-search > div:has(> input[type='search']) {
-    flex: 1 1 120px;
-    min-width: 0;
-  }
-  .rankings-scope-search input[type='search'] {
-    width: 100% !important;
-  }
+  .rankings-scope-search .rankings-search-input { flex: 1 1 120px; }
   .rankings-scope-options {
     flex-direction: column;
     gap: 5px;
@@ -683,7 +677,7 @@
   .rankings-scope-main .rankings-cohort-controls { flex: 0 1 140px; }
   .rankings-scope-main .rankings-cohort-select { width: 100%; }
   .rankings-scope-search > .select-input { max-width: 34%; }
-  .rankings-scope-search > div:has(> input[type='search']) { flex: 1 1 80px; min-width: 80px; }
+  .rankings-scope-search .rankings-search-input { flex: 1 1 80px; min-width: 80px; }
   /* The measurement summary above already names the walk; keep the heading short. */
   .rankings-primary-heading small,
   .rankings-compact-coverage .rankings-legend { display: none; }

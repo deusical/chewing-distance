@@ -33,6 +33,11 @@ are convenient for automated component inspection.
   value, never as a small caption beside it. Use LabeledSwitch for two or three
   short choices (From: Boundary | Main point). Self-describing filters such as
   "All States" need no label.
+- Every typed field uses one box: `Select`/`Input` (`.select-input`) or
+  `.search-box` for search, which draws its magnifier inside the box. Fields
+  are fill only, like chips; the outline appears on hover and focus. Do not
+  add icons beside fields or one-off input styles. The command palette input
+  is the only borderless field: the whole dialog header is its box.
 - Use semantic colors and shared spacing/radius tokens. Accent color signals
   focus, selection and interaction, not decoration. Keep one visible focus ring.
 - Use one panel surface and one separation line. View CSS owns placement, not

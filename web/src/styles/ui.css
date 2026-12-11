@@ -70,13 +70,15 @@
   color: var(--text);
 }
 
-/* A field that opens a list: the same box as search, with the thin muted
-   chevron the custom pickers use instead of the platform's arrow. */
-.select-input {
+/* One field for selects, typed inputs and search: a soft fill like the
+   chips beside it, with no outline until hover or focus. Selects add the
+   thin muted chevron the custom pickers use; search adds a magnifier. */
+.select-input,
+.search-box {
   width: 100%;
   background: var(--surface-2);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--ui-radius-control);
   min-height: var(--workspace-control-height, var(--ui-control-height));
   padding: 0 9px;
@@ -85,14 +87,22 @@
   text-overflow: ellipsis;
   transition: border-color 120ms;
 }
-/* Inputs share the box; only selects get the chevron. */
 select.select-input {
   appearance: none;
   background: var(--surface-2) var(--select-chevron) no-repeat right 8px center / 13px 13px;
   padding-right: 28px;
   cursor: pointer;
 }
-.select-input:hover:not(:disabled) { border-color: var(--border-strong); }
+.search-box {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2) var(--search-icon) no-repeat left 9px center / 13px 13px;
+  padding-left: 28px;
+}
+.select-input::placeholder,
+.search-box::placeholder { color: var(--muted); }
+.select-input:hover:not(:disabled),
+.search-box:hover:not(:disabled) { border-color: var(--border-strong); }
 .select-input:disabled { opacity: .5; cursor: not-allowed; }
 
 .select-input:focus,
