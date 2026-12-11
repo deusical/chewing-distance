@@ -180,17 +180,17 @@ input:focus-visible,
 .cmd-trigger {
   appearance: none;
   width: 220px;
-  height: 30px;
+  height: var(--ui-control-height);
   margin-right: 6px;
   padding: 0 8px 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-control);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 120ms, color 120ms;
@@ -356,16 +356,6 @@ input:focus-visible,
   color: var(--muted);
 }
 
-.lunch-num-input {
-  width: 100%;
-  background: var(--surface-1);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--ui-radius-control);
-  padding: 4px 7px;
-  font-size: 12px;
-  font-weight: 600;
-}
 
 /* Hero KPI Banner inside Explorer Sidebar */
 .kpi-banner {
@@ -401,17 +391,6 @@ input:focus-visible,
   gap: 8px;
   background: var(--surface-1);
   flex-shrink: 0;
-}
-
-.search-box {
-  flex: 1;
-  min-width: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: var(--ui-radius-control);
-  padding: 5.5px 9px;
-  font-size: 12px;
 }
 
 .tabular {
@@ -1042,7 +1021,7 @@ input:focus-visible,
 
 .cmd-results {
   overflow-y: auto;
-  padding: 6px;
+  padding: 0 6px 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1478,7 +1457,6 @@ html[data-theme='light'] .leaflet-control-attribution {
     .cmd-input,
     .search-box,
     .select-input,
-    .lunch-num-input,
     input[type='search'],
     input[type='text'],
     input[type='number'],
@@ -1586,10 +1564,6 @@ html[data-theme='light'] .leaflet-control-attribution {
 
   .dir-header {
     padding: 4px 10px;
-  }
-
-  .dir-header .search-box {
-    padding: 3.5px 8px;
   }
 
   .explorer-grid[data-mobile-pane='split'] .poi-directory {
@@ -2061,16 +2035,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   padding: 6px 10px 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-}
-
-.lens-pop-search-icon {
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.lens-pop-search-input {
-  border: 0;
-  background: var(--surface-2);
 }
 
 .lens-pop-note {
@@ -2710,3 +2674,7 @@ html[data-theme='light'] .leaflet-control-attribution {
   .explorer-insights .insights-head .nav-icon-btn { display: none; }
   .insights-row { min-height: 34px; }
 }
+
+/* Group headers stick flush to the top and span the list's side padding,
+   so scrolled rows never show around them. */
+.cmd-group-header { margin-inline: -6px; }

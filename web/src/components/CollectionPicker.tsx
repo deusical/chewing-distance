@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { AnchoredPopover } from './ui/Overlays';
-import { Check, ChevronDown, Layers, Search } from 'lucide-react';
+import { Check, ChevronDown, Layers } from 'lucide-react';
 import { filterCollectionOptions, type CollectionOption } from '../utils/collections';
 import type { CollectionId } from '../types/data';
 
@@ -46,7 +46,6 @@ export function CollectionPicker({ options, value, onChange }: CollectionPickerP
         }
       }}>
         <div className="collection-picker-search">
-          <Search size={15} aria-hidden="true" />
           <input ref={inputRef} type="search" className="search-box" aria-label="Search collections" placeholder="Search collections…" value={query} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && results.length === 1) { e.preventDefault(); choose(results[0].id); } }} />
         </div>
