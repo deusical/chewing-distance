@@ -21,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   ScatterChart,
+  Search,
   Download,
   ListFilter,
   Columns3,
@@ -799,14 +800,32 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                 </select>
               )}
 
-              <input
-                type="search"
-                className="search-box rankings-search-input"
-                placeholder="Search"
-                aria-label={`Filter ${nounPlural} by name or city`}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Search
+                  size={13}
+                  style={{
+                    position: 'absolute',
+                    left: 9,
+                    color: 'var(--muted)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <input
+                  type="search"
+                  className="search-box"
+                  style={{ paddingLeft: 28, width: 205, maxWidth: '100%' }}
+                  placeholder="Search"
+                  aria-label={`Filter ${nounPlural} by name or city`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
 
               {hasActiveFilters && (
                 <Button

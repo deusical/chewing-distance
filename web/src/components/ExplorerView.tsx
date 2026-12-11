@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   Plus,
   Rows2,
+  Search,
   ShieldAlert,
   SlidersHorizontal,
   X,
@@ -1457,7 +1458,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                       <span>Total Break (min)</span>
                       <input
                         type="number"
-                        className="select-input"
+                        className="lunch-num-input"
                         min={10}
                         max={120}
                         step={5}
@@ -1476,7 +1477,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                       <span>Order &amp; Eat Dwell (min)</span>
                       <input
                         type="number"
-                        className="select-input"
+                        className="lunch-num-input"
                         min={0}
                         max={90}
                         step={5}
@@ -1512,9 +1513,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
         {/* Venue Directory Header */}
         <div className="dir-header">
+          <Search size={13} style={{ color: 'var(--muted)', flexShrink: 0 }} />
           <input
             type="search"
             className="search-box"
+            style={{ minWidth: 0 }}
               placeholder="Search places…"
               aria-label="Filter destinations"
             value={venueQuery}

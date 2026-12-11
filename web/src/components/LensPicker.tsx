@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { AnchoredPopover, Modal } from './ui/Overlays';
-import { Check, ChevronDown, Minus, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
 import {
   getDomainById,
   getLensTokenLabel,
@@ -254,6 +254,7 @@ export const LensPicker: React.FC<LensPickerProps> = ({
         <X size={14} />
       </button>
       <div className="lens-pop-search-row">
+        <Search size={13} className="lens-pop-search-icon" aria-hidden="true" />
         <input
           ref={searchInputRef}
           type="search"
