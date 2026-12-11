@@ -17,6 +17,7 @@ export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange 
   const q = measurementQuery(lens, measurement);
   const change = (patch: Partial<MetricQuery>) => onChange(measurementId({ ...q, ...patch }));
   const time = q.measure === 'nearest' || q.measure === 'time_to_count';
+  const budgetLabel = time ? 'Limit' : q.measure === 'gain' ? 'End' : 'Within';
   const [expanded, setExpanded] = useState(false);
   const summary = measurement === 'lunch_bell' ? 'Lunch Bell' : q.measure === 'count' ? 'Reachable places · ' + queryLabel(q) : queryLabel(q);
   return (
@@ -32,12 +33,11 @@ export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange 
               count: 10, fromMinutes: Math.max(0, Math.min(5, Math.round(q.minutes) - 1)) });
           }} />
         {measurement !== 'lunch_bell' && <>
-          {q.measure !== 'ratio' && <OriginField ariaLabel="Measurement origin" value={q.origin} onChange={origin => change({ origin })} />}
-          {q.measure === 'gain' && <QuerySelect label="Start" ariaLabel="Gain start minute" value={q.fromMinutes ?? 0}
+          {q.measure === 'gain' && <QuerySelect label="Start" ariaLabel="Start minute" value={q.fromMinutes ?? 0}
             onChange={v => change({ fromMinutes: Number(v) })}>
             {Array.from({ length: q.minutes }, (_, i) => <option key={i} value={i}>{i} min</option>)}
           </QuerySelect>}
-          <QuerySelect label={time ? 'Limit' : q.measure === 'gain' ? 'End' : 'Within'} ariaLabel="Walking budget" value={q.minutes}
+          <QuerySelect label={budgetLabel} ariaLabel={`${budgetLabel} minutes`} value={q.minutes}
             onChange={v => change({ minutes: Number(v), fromMinutes: Math.min(q.fromMinutes ?? 0, Number(v) - 1) })}>
             {minutes.map(m => <option key={m} value={m}>{m} min</option>)}
           </QuerySelect>
@@ -46,6 +46,7 @@ export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange 
             {[...new Set([1,2,3,5,10,15,20,25,50,100,250,500,q.count ?? 10])].sort((a,b)=>a-b)
               .map(n => <option key={n} value={n}>{n} places</option>)}
           </QuerySelect>}
+          {q.measure !== 'ratio' && <OriginField value={q.origin} onChange={origin => change({ origin })} />}
         </>}
       </div>
     </div>

@@ -110,7 +110,7 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
     { id: 'r2', lens: 'food', origin: 'point', minutes: 10, minCount: 1 },
   ]);
   await rules.getByRole('button', { name: 'Close analysis editor' }).click();
-  const filter = page.getByRole('combobox', { name: 'Requirement results' });
+  const filter = page.getByRole('combobox', { name: 'Show requirement results' });
   const outcomes = page.locator('td.col-requirements');
   await expect(rows(page).filter({ hasText: 'Fixture Positive' }).locator('td.col-requirements')).toHaveText('Match');
   await expect(rows(page).filter({ hasText: 'Fixture Zero' }).locator('td.col-requirements')).toHaveText('Fail');

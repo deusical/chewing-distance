@@ -861,7 +861,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   data-active={analysisEditor === 'requirements'} data-configured={requirements.length > 0} onClick={() => toggleEditor('requirements')}>
                   <ListFilter size={15} /> Requirements{requirements.length > 0 ? ` (${requirements.length})` : ''}
                 </Button>
-                {requirements.length > 0 && <QuerySelect label="Show" ariaLabel="Requirement results" value={requirementFilter} onChange={v => setRequirementFilter(v as RequirementFilter)}>
+                {requirements.length > 0 && <QuerySelect label="Show" ariaLabel="Show requirement results" value={requirementFilter} onChange={v => setRequirementFilter(v as RequirementFilter)}>
                   <option value="all">All ({scopedSites.length})</option><option value="pass">Matches ({requirementSummary.pass})</option>
                   <option value="fail">Fails ({requirementSummary.fail})</option><option value="unavailable">Unknown ({requirementSummary.unavailable})</option>
                 </QuerySelect>}

@@ -108,18 +108,17 @@
 @media (min-width: 1181px) {
   .compare-page .compare-curves-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(360px, 30%);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 30%);
     border-bottom: 1px solid var(--border);
   }
 
-  .analysis-workspace-page .compare-curves-row > .surface-card {
-    border-bottom: 0;
+  .analysis-workspace-page .compare-curves-row > .compare-milestones-panel {
+    border-left: 1px solid var(--border);
   }
 
-  .analysis-workspace-page .compare-curves-row > .compare-milestones-panel {
-    align-self: stretch;
-    border-left: 1px solid var(--border);
+  .compare-page .compare-curves-row .compare-milestones-table th,
+  .compare-page .compare-curves-row .compare-milestones-table td {
+    padding-inline: 6px;
   }
 }
 

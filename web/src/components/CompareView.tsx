@@ -417,10 +417,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const svgW = Math.max(320, Math.round(hostWidth));
   const isCompact = svgW < 620;
+  // A curve that stops at its coverage limit is labelled with that minute, which needs a wider gutter.
+  const endsEarly = selectedSeries.some((s) => s.curve.length > 0 && s.curve.length < 26);
   const svgH = isCompact ? 290 : 300;
   const pad = isCompact
     ? { top: 20, right: 20, bottom: 38, left: 48 }
-    : { top: 24, right: 152, bottom: 44, left: 62 };
+    : { top: 24, right: endsEarly ? 196 : 152, bottom: 44, left: 62 };
   const plotW = Math.max(120, svgW - pad.left - pad.right);
   const plotH = svgH - pad.top - pad.bottom;
 
@@ -451,7 +453,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   // Compute collision-free direct end-label vertical positions at 25 min on wide viewports
   const endLabels = useMemo(() => {
     if (isCompact) return [];
-    // A curve that stops before 25 min (coverage limit) is labelled at its last point.
+    // A curve that stops before 25 min (coverage limit) is anchored at its last point.
     const raw = selectedSeries
       .filter((s) => s.curve.length > 0)
       .map((s) => {
@@ -466,6 +468,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
         return {
           id: s.site.id,
           name: displayName,
+          lastMin,
           endVal,
           color: s.color,
           anchorX,
@@ -1065,7 +1068,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           fontSize={11.5}
                           fontWeight={600}
                         >
-                          {lbl.name} ({lbl.endVal.toLocaleString()})
+                          {lbl.name} ({lbl.endVal.toLocaleString()}{lbl.lastMin < 25 ? ` at ${lbl.lastMin} min` : ''})
                         </text>
                       </g>
                     );

@@ -1366,7 +1366,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               <select
                 className="select-input"
                 title={originDescription}
-                aria-label="Walking start: boundary, landmark or custom pin"
+                aria-label="From: boundary, landmark or custom pin"
                 aria-describedby={originDescription ? 'explorer-origin-description' : undefined}
                 value={routingState?.origin.id ?? originId}
                 onChange={(e) => {

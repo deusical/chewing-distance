@@ -88,7 +88,6 @@
   .metric-measurement-picker[data-expanded='true'] .primary-query-fields {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    grid-auto-flow: row dense;
     width: 100%;
     gap: 8px;
   }
@@ -162,6 +161,10 @@
 .analysis-workspace-page .compare-spatial-toolbar {
   padding: 12px var(--workspace-gutter);
   border-bottom: 1px solid var(--border);
+}
+/* Side by side, the chart and its table share the row's single divider. */
+@media (min-width: 1181px) {
+  .analysis-workspace-page .compare-curves-row > .surface-card { border-bottom: 0; }
 }
 .analysis-workspace-page .rankings-workspace-shell { border-top: 0; }
 .analysis-workspace-page .rankings-workspace > .surface-card { padding-inline: var(--workspace-gutter); }
