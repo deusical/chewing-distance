@@ -2436,8 +2436,7 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-grid .poi-item[data-selected='true'] .poi-subline { white-space: normal; overflow-wrap: anywhere; }
 .explorer-grid .poi-selected-actions a { text-decoration: none; }
 .explorer-map-actions { display: flex; gap: 6px; align-items: center; pointer-events: auto; flex-shrink: 0; }
-.explorer-fit-btn,
-.map-float-btn {
+.explorer-fit-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 32px; padding: 0 10px; border: 1px solid var(--border);
   background: var(--surface-1); color: var(--text); border-radius: var(--ui-radius-control);
@@ -2445,8 +2444,6 @@ html[data-theme='light'] .leaflet-control-attribution {
   box-shadow: var(--shadow-sm);
 }
 .explorer-fit-btn:disabled { opacity: .5; cursor: default; }
-.map-float-btn:hover { border-color: var(--border-strong); }
-.map-float-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .explorer-map-context { display: none; }
 @media (max-width: 960px) {
   .explorer-grid[data-mobile-pane='map'] .explorer-map-context {
@@ -2464,7 +2461,6 @@ html[data-theme='light'] .leaflet-control-attribution {
 @media (max-width: 680px) {
   .explorer-fit-btn { min-height: 38px; min-width: 38px; padding: 6px; }
   .explorer-fit-btn span { display: none; }
-  .map-float-btn { min-height: 38px; min-width: 38px; }
 }
 
 /* Explorer shares the Rankings grip, but keeps its existing desktop breakpoint.

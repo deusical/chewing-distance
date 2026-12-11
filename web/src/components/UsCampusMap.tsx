@@ -1,4 +1,5 @@
 import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
+import { Button } from './ui/Controls';
 import { formatQueryResult } from '../utils/metricEngine';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -506,7 +507,6 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
       <div
         className="rankings-map-stage"
         style={{
-          position: 'relative',
           width: '100%',
           overflow: 'hidden',
         }}
@@ -514,18 +514,14 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
         <div ref={hostRef} className="leaflet-host" />
         <div className="rankings-map-actions">
           {hasHawaii && (
-            <button
-              type="button"
-              className="map-float-btn"
+            <Button
               onClick={() => mapRef.current?.setView(HAWAII_CENTER, HAWAII_ZOOM)}
               title="Jump to Hawaii campuses"
             >
               Hawaii
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="map-float-btn"
+          <Button
             aria-label={resetViewLabel}
             title={resetViewLabel}
             onClick={() => {
@@ -534,7 +530,7 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
           >
             <RotateCcw size={13} aria-hidden="true" />
             <span className="rankings-map-reset-label">{resetViewLabel}</span>
-          </button>
+          </Button>
         </div>
       </div>
 

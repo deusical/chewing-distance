@@ -424,6 +424,7 @@
 }
 
 .rankings-workspace .rankings-map-stage {
+  position: relative;
   isolation: isolate;
   height: clamp(320px, 52vh, 530px);
 }
@@ -468,6 +469,19 @@
   z-index: 1000;
   display: flex;
   gap: 6px;
+}
+
+/* Lift the buttons off the map tiles. */
+.rankings-map-actions .btn-sm {
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 680px) {
+  .rankings-map-actions .btn-sm {
+    min-height: 38px;
+    min-width: 38px;
+    justify-content: center;
+  }
 }
 
 .rankings-map-key {
@@ -688,8 +702,8 @@
   .rankings-workspace .mini-bar-track {
     display: none;
   }
-  .rankings-workspace .rankings-table-scroll .rankings-compact-table {
-    --rank-col-w: 34px;
+  .rankings-workspace .rankings-table-scroll .rankings-compact-table .sticky-col {
+    width: auto;
   }
   .rankings-workspace .rankings-compact-table .num:not(.rank-col) {
     width: 76px;
@@ -699,9 +713,6 @@
   }
   .rankings-workspace .rankings-compact-table .rankings-sort-button {
     display: inline;
-  }
-  .rankings-workspace .rankings-compact-table .sticky-col {
-    position: static;
   }
 
   .rankings-table-panel .rankings-panel-header {
