@@ -40,17 +40,22 @@ export function OriginField({ value, onChange, ariaLabel }: {
 export function NumericField({ label, value, min, max, step, onChange }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void;
 }) {
+  // A valid number applies as soon as it is typed or stepped; a partial or
+  // out-of-range entry waits, and leaving the field restores the last value.
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft !== null && draft.trim()) {
-      const n = Number(draft);
-      if (Number.isFinite(n) && n >= min && n <= max && Number.isInteger((n - min) / step)) onChange(n);
-    }
-    setDraft(null);
+  const valid = (text: string) => {
+    const n = Number(text);
+    return text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max && Number.isInteger((n - min) / step) ? n : null;
   };
+  const commit = () => setDraft(null);
   return <Field label={label}>
     <Input className="query-input" type="number" min={min} max={max} step={step}
-      value={draft ?? value} onChange={e => setDraft(e.target.value)} onBlur={commit}
+      value={draft ?? value} onBlur={commit}
+      onChange={e => {
+        setDraft(e.target.value);
+        const n = valid(e.target.value);
+        if (n !== null && n !== value) onChange(n);
+      }}
       onKeyDown={e => {
         if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
         if (e.key === 'Escape') setDraft(null);

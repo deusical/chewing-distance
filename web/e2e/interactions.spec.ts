@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect, chooseOption } from './support/test';
 
 const rows = (page: Page) => page.locator('.rankings-table-scroll tbody tr').filter({ has: page.locator('td.col-primary-metric') });
@@ -11,8 +11,8 @@ async function openRankings(page: Page) {
   await expect(rows(page).filter({ hasText: 'Fixture Zero' }).locator('td.col-primary-metric')).toHaveText('0');
   await expect(rows(page).filter({ hasText: 'Fixture Missing' }).locator('td.col-primary-metric')).toHaveText('—');
 }
-async function setNumber(page: Page, label: string, value: string) {
-  const input = page.getByRole('spinbutton', { name: label, exact: true });
+async function setNumber(scope: Page | Locator, label: string, value: string) {
+  const input = scope.getByRole('spinbutton', { name: label, exact: true });
   await input.fill(value);
   await input.press('Enter');
 }
@@ -132,7 +132,7 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
   const columns = page.getByRole('region', { name: 'Custom columns' });
   await columns.getByRole('button', { name: 'Add column' }).click();
   await chooseOption(columns.getByRole('combobox', { name: 'Measure' }), 'nearest');
-  await setNumber(page, 'Within (min)', '25');
+  await setNumber(columns, 'Within (min)', '25');
   await columns.getByRole('button', { name: 'Edit column c1' }).click();
   await columns.getByRole('button', { name: 'Close analysis editor' }).click();
   const header = page.locator('th.col-custom-metric');
@@ -198,7 +198,7 @@ test('primary query changes map, scatter and ascending sort together', async ({ 
   await page.getByRole('tab', { name: 'Scatter' }).click();
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Nearest"]')).toBeVisible();
   await chooseOption(measure, 'time_to_count');
-  await chooseOption(picker.getByRole('combobox', { name: 'Target places' }), '5');
+  await picker.getByRole('spinbutton', { name: 'Target places' }).fill('5');
   await expect.poll(() => params(page).get('rhorizon')).toBe('time_to_count:boundary:25:5');
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Time to 5"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Map' }).click();

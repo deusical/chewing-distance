@@ -2,7 +2,8 @@ import { Button } from './ui/Controls';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { measurementId, measurementQuery, queryLabel, type MetricQuery, type PrimaryMeasurement } from '../utils/metricEngine';
-import { MeasureField, OriginField, QuerySelect } from './QueryFields';
+import { MeasureField, NumericField, OriginField } from './QueryFields';
+import { MAX_METRIC_MINUTES, MAX_TARGET_COUNT } from '../utils/analyticalWorkspace';
 
 interface Props {
   measurement: PrimaryMeasurement;
@@ -11,7 +12,6 @@ interface Props {
   onChange: (measurement: PrimaryMeasurement) => void;
 }
 
-const minutes = Array.from({ length: 25 }, (_, i) => i + 1);
 
 export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange }: Props) {
   const q = measurementQuery(lens, measurement);
@@ -33,19 +33,13 @@ export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange 
               count: 10, fromMinutes: Math.max(0, Math.min(5, Math.round(q.minutes) - 1)) });
           }} />
         {measurement !== 'lunch_bell' && <>
-          {q.measure === 'gain' && <QuerySelect label="Start" ariaLabel="Start minute" value={q.fromMinutes ?? 0}
-            onChange={v => change({ fromMinutes: Number(v) })}>
-            {Array.from({ length: q.minutes }, (_, i) => <option key={i} value={i}>{i} min</option>)}
-          </QuerySelect>}
-          <QuerySelect label={budgetLabel} ariaLabel={`${budgetLabel} minutes`} value={q.minutes}
-            onChange={v => change({ minutes: Number(v), fromMinutes: Math.min(q.fromMinutes ?? 0, Number(v) - 1) })}>
-            {minutes.map(m => <option key={m} value={m}>{m} min</option>)}
-          </QuerySelect>
-          {q.measure === 'time_to_count' && <QuerySelect label="Target" ariaLabel="Target places" value={q.count ?? 10}
-            onChange={v => change({ count: Number(v) })}>
-            {[...new Set([1,2,3,5,10,15,20,25,50,100,250,500,q.count ?? 10])].sort((a,b)=>a-b)
-              .map(n => <option key={n} value={n}>{n} places</option>)}
-          </QuerySelect>}
+          {q.measure === 'gain' && <NumericField label="Start (min)" value={q.fromMinutes ?? 0}
+            min={0} max={Math.max(0, q.minutes - 0.5)} step={0.5} onChange={fromMinutes => change({ fromMinutes })} />}
+          <NumericField label={`${budgetLabel} (min)`} value={q.minutes}
+            min={q.measure === 'gain' ? (q.fromMinutes ?? 0) + 0.5 : 0.5} max={MAX_METRIC_MINUTES} step={0.5}
+            onChange={minutes => change({ minutes })} />
+          {q.measure === 'time_to_count' && <NumericField label="Target places" value={q.count ?? 10}
+            min={1} max={MAX_TARGET_COUNT} step={1} onChange={count => change({ count })} />}
           {q.measure !== 'ratio' && <OriginField value={q.origin} onChange={origin => change({ origin })} />}
         </>}
       </div>
