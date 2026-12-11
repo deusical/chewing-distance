@@ -204,6 +204,10 @@ test('primary query changes map, scatter and ascending sort together', async ({ 
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Time to 5"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Map' }).click();
   await expect(page.getByLabel('Map metric')).toContainText('Time to 5');
+  // A step still settling when another field commits applies on top of it, not over it.
+  await picker.getByRole('button', { name: 'Increase Target places' }).click();
+  await setNumber(picker, 'Limit (min)', '20');
+  await expect.poll(() => params(page).get('rhorizon')).toBe('time_to_count:boundary:20:6');
 });
 
 test('supplementary measurement failure is contextual and retryable', async ({ page }) => {

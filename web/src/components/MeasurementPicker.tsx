@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { measurementId, measurementQuery, queryLabel, type MetricQuery, type PrimaryMeasurement } from '../utils/metricEngine';
 import { MeasureField, NumericField, OriginField } from './QueryFields';
-import { MAX_METRIC_MINUTES, MAX_TARGET_COUNT } from '../utils/analyticalWorkspace';
+import { MAX_METRIC_MINUTES, MAX_TARGET_INPUT } from '../utils/analyticalWorkspace';
 
 interface Props {
   measurement: PrimaryMeasurement;
@@ -39,7 +39,7 @@ export function MeasurementPicker({ measurement, lens, lunchAvailable, onChange 
             min={q.measure === 'gain' ? (q.fromMinutes ?? 0) + 0.5 : 0.5} max={MAX_METRIC_MINUTES} step={0.5}
             onChange={minutes => change({ minutes })} />
           {q.measure === 'time_to_count' && <NumericField label="Target places" value={q.count ?? 10}
-            min={1} max={MAX_TARGET_COUNT} step={1} onChange={count => change({ count })} />}
+            min={1} max={MAX_TARGET_INPUT} step={1} onChange={count => change({ count })} />}
           {q.measure !== 'ratio' && <OriginField value={q.origin} onChange={origin => change({ origin })} />}
         </>}
       </div>

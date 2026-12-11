@@ -18,6 +18,7 @@ import {
   ChartColumn,
   ChevronUp,
   Clock,
+  CircleDashed,
   Compass,
   Focus,
   Info,
@@ -1021,8 +1022,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
   const secondaryActiveCount =
     (ownershipMode !== 'all' ? 1 : 0) +
-    (srcFilter !== 'all' ? 1 : 0) +
-    (showCircle ? 1 : 0);
+    (srcFilter !== 'all' ? 1 : 0);
 
   const kind = routingState?.origin.kind ?? originId.split(':')[0];
   const originKind = kind === 'border' ? 'Boundary' : kind === 'custom' ? 'Custom pin' : 'Point';
@@ -1159,14 +1159,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             <option value="gov">Gov</option>
           </Select>
         </Field>
-        <label className="secondary-filter-check">
-          <input
-            type="checkbox"
-            checked={showCircle}
-            onChange={(e) => onChangeShowCircle(e.target.checked)}
-          />
-          <span>Show straight-line reach &amp; barriers</span>
-        </label>
       </div>
     </AnchoredPopover>
   );
@@ -1623,6 +1615,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           <div className="explorer-map-actions">
             <button ref={fitButtonRef} type="button" className="explorer-fit-btn" aria-label="Fit walk: current walking area" title="Fit current walking area" disabled={!routingState} onClick={() => fitCurrentWalkRef.current?.()}>
               <Focus size={15} /><span>Fit walk</span>
+            </button>
+            <button type="button" className="explorer-fit-btn explorer-overlay-btn" aria-pressed={showCircle} data-active={showCircle}
+              aria-label="Straight-line reach and barriers" title="Compare the walk with straight-line reach and show barrier traps"
+              onClick={() => onChangeShowCircle(!showCircle)}>
+              <CircleDashed size={15} /><span>Straight line</span>
             </button>
             <div className="basemap-Dock" role="group" aria-label="Basemap style">
               {(

@@ -36,6 +36,8 @@ export const MAX_REQUIREMENTS = 6;
 export const MAX_CUSTOM_COLUMNS = 6;
 export const MAX_METRIC_MINUTES = 25;
 export const MAX_TARGET_COUNT = 1000000;
+/** Fields cap typed targets well above any site's place count; links keep the wider limit. */
+export const MAX_TARGET_INPUT = 10000;
 
 export function requirementQuery(requirement: Requirement): MetricQuery {
   return {

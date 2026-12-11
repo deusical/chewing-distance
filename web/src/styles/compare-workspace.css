@@ -134,8 +134,11 @@
   overflow-x: auto;
 }
 
+/* Five counts per place need no more than this; on wide stacked layouts the
+   table stays readable instead of spreading across the page. */
 .compare-page .compare-milestones-table {
   width: 100%;
+  max-width: 680px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -207,10 +210,10 @@
   opacity: 0.42;
 }
 
-.compare-preset-control .select-input {
-  width: auto;
-  max-width: min(280px, 100%);
-}
+/* A small basis lets Preset join the chips' row and then grow to its cap,
+   so the view switch does not wrap onto a row of its own. */
+.compare-preset-control { flex: 1 1 150px; max-width: 280px; min-width: 0; }
+.compare-preset-control .select-input { width: 100%; }
 
 .compare-spatial-section {
   display: flex;
@@ -599,18 +602,10 @@
     gap: 8px;
   }
 
-  .compare-preset-control {
-    flex: 1 1 150px;
-    min-width: 0;
-  }
+  .compare-preset-control { max-width: none; }
 
   .compare-page .compare-control-row > .compare-view-switch { flex: none; }
   .compare-page .compare-measure-row > .lens-picker { flex-basis: 100%; }
-
-  .compare-preset-control .select-input {
-    width: 100%;
-    max-width: none;
-  }
 
   .compare-page .compare-spatial-toolbar {
     align-items: flex-start;
