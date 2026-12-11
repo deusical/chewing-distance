@@ -14,13 +14,18 @@
   gap: 8px;
 }
 
-.compare-page .compare-control-row,
 .compare-page .compare-curve-heading {
   justify-content: space-between;
 }
 
-.compare-page .compare-control-row {
-  padding-top: 4px;
+/* One wrapping row: place chips, Add place and Preset, then the view switch
+   at the far end. */
+.compare-page .compare-control-row > .compare-selection {
+  display: contents;
+}
+
+.compare-page .compare-control-row > .compare-view-switch {
+  margin-left: auto;
 }
 
 /* Categories and the walk start share a row; the start keeps its label so
@@ -36,17 +41,6 @@
 .compare-page .compare-measure-row > .lens-picker {
   flex: 0 1 auto;
   width: auto;
-}
-
-.compare-page .compare-origin-control {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.compare-page .compare-origin-control > .ctrl-row-label {
-  flex: none;
 }
 
 .compare-page .compare-selection-chip {
@@ -104,6 +98,28 @@
 .compare-page .compare-milestones-panel {
   padding: 12px 14px;
   gap: 10px;
+}
+
+/* Below the desktop breakpoint the chart and the table stack as before. */
+.compare-page .compare-curves-row {
+  display: contents;
+}
+
+@media (min-width: 1181px) {
+  .compare-page .compare-curves-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 30%);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .analysis-workspace-page .compare-curves-row > .compare-milestones-panel {
+    border-left: 1px solid var(--border);
+  }
+
+  .compare-page .compare-curves-row .compare-milestones-table th,
+  .compare-page .compare-curves-row .compare-milestones-table td {
+    padding-inline: 6px;
+  }
 }
 
 .compare-page .compare-milestones-heading {
@@ -191,17 +207,9 @@
   opacity: 0.42;
 }
 
-.compare-preset-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .compare-preset-control .select-input {
-  width: min(340px, 36vw);
-  min-width: 220px;
+  width: auto;
+  max-width: min(280px, 100%);
 }
 
 .compare-spatial-section {
@@ -582,7 +590,6 @@
   .compare-page .compare-add-place-count { display: none; }
 
   .compare-page .compare-control-row,
-  .compare-page .compare-selection,
   .compare-page .compare-curve-controls {
     gap: 6px;
   }
@@ -593,23 +600,16 @@
   }
 
   .compare-preset-control {
-    flex: 0 1 43%;
-    min-width: 128px;
+    flex: 1 1 150px;
+    min-width: 0;
   }
 
-  .compare-page .compare-control-card > .card-header-row { align-items: center; gap: 8px; }
-  .compare-page .compare-control-card > .card-header-row > div { flex: 1 1 150px; min-width: 0; }
-  .compare-page .compare-control-card > .card-header-row > .compare-view-switch { flex: none; }
+  .compare-page .compare-control-row > .compare-view-switch { flex: none; }
   .compare-page .compare-measure-row > .lens-picker { flex-basis: 100%; }
 
-  .compare-preset-control > span {
-    display: none;
-  }
-
   .compare-preset-control .select-input {
-    flex: 1;
-    width: auto;
-    min-width: 0;
+    width: 100%;
+    max-width: none;
   }
 
   .compare-page .compare-spatial-toolbar {
@@ -677,5 +677,18 @@
 
   .compare-spatial-count strong {
     font-size: 18px;
+  }
+}
+
+/* Phones show the view switch as icons so it stays on the chips' last row;
+   the words remain its accessible names. */
+@media (max-width: 560px) {
+  .compare-view-switch .compare-view-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

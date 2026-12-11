@@ -26,7 +26,6 @@ import {
   Map as MapIcon,
   Plus,
   Rows2,
-  Search,
   ShieldAlert,
   SlidersHorizontal,
   X,
@@ -1144,14 +1143,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       </Button>}>
       <div className="explorer-advanced-fields">
         <Field label="Ownership">
-          <Select value={ownershipMode} onChange={e => onChangeOwnership(e.target.value as OwnershipMode)}>
+          <Select aria-label="Ownership" value={ownershipMode} onValueChange={v => onChangeOwnership(v as OwnershipMode)}>
             <option value="all">All</option>
             <option value="indie">Not marked as chains</option>
             <option value="chain">Chains</option>
           </Select>
         </Field>
         <Field label="Data source">
-          <Select value={srcFilter} onChange={e => onChangeSrcFilter(e.target.value as SourceFilter)}>
+          <Select aria-label="Data source" value={srcFilter} onValueChange={v => onChangeSrcFilter(v as SourceFilter)}>
             <option value="all">All sources</option>
             <option value="osm">OSM</option>
             <option value="overture">Overture</option>
@@ -1362,15 +1361,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           {/* Collapsible Origin + Walk Controls + Secondary Drawer */}
           <div id="explorer-walk-controls" className="collapsible-filters" data-open={filtersOpen}>
             <div className="ctrl-row origin-controls">
-              <span className="ctrl-row-label" aria-hidden="true">From</span>
-              <select
-                className="select-input"
+              <Field label="From" className="origin-field">
+              <Select
                 title={originDescription}
-                aria-label="Walking start: boundary, landmark or custom pin"
+                aria-label="From: boundary, landmark or custom pin"
                 aria-describedby={originDescription ? 'explorer-origin-description' : undefined}
                 value={routingState?.origin.id ?? originId}
-                onChange={(e) => {
-                  onChangeOrigin(e.target.value);
+                onValueChange={(value) => {
+                  onChangeOrigin(value);
                 }}
                 disabled={!site}
               >
@@ -1399,7 +1397,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     </option>
                   </optgroup>
                 )}
-              </select>
+              </Select>
+              </Field>
               {originDescription && (
                 <span id="explorer-origin-description" className="visually-hidden">{originDescription}</span>
               )}
@@ -1449,7 +1448,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   <span>Lunch Bell</span>
                 </button>
               </div>
-              {advancedFilters}
             </div>
               {lunchMode && (
                 <div className="lunch-panel">
@@ -1458,7 +1456,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                       <span>Total Break (min)</span>
                       <input
                         type="number"
-                        className="lunch-num-input"
+                        className="select-input"
                         min={10}
                         max={120}
                         step={5}
@@ -1477,7 +1475,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                       <span>Order &amp; Eat Dwell (min)</span>
                       <input
                         type="number"
-                        className="lunch-num-input"
+                        className="select-input"
                         min={0}
                         max={90}
                         step={5}
@@ -1513,11 +1511,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
         {/* Venue Directory Header */}
         <div className="dir-header">
-          <Search size={13} style={{ color: 'var(--muted)', flexShrink: 0 }} />
           <input
             type="search"
             className="search-box"
-            style={{ minWidth: 0 }}
               placeholder="Search places…"
               aria-label="Filter destinations"
             value={venueQuery}
@@ -1531,6 +1527,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               ? `${renderedCount} of ${directoryItems.length.toLocaleString()}`
               : `${directoryItems.length.toLocaleString()} places`}
           </span>
+          {advancedFilters}
           {showCircle && kpi && kpi.barrierTrapCount > 0 && (
             <Button
               type="button"

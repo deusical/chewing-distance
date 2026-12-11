@@ -1,4 +1,5 @@
-import { Button, Panel, Toolbar } from './ui/Controls';
+import { Button, Panel, Select, Toolbar } from './ui/Controls';
+import { useMediaQuery } from '../utils/useMediaQuery';
 import { MeasurementPicker } from './MeasurementPicker';
 import { QuerySelect } from './QueryFields';
 import { WorkspaceSplitHandle, PaneExpandButton } from './WorkspaceControls';
@@ -20,7 +21,6 @@ import {
   Plus,
   RotateCcw,
   ScatterChart,
-  Search,
   Download,
   ListFilter,
   Columns3,
@@ -201,6 +201,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const [showAdvanced, setShowAdvanced] = useState<boolean | null>(null);
   const [localStateFilter, setLocalStateFilter] = useState<string>('ALL');
   const [localSearchQuery, setLocalSearchQuery] = useState<string>('');
+  const compactLayout = useMediaQuery('(max-width: 1180px)');
   const [localWorkspaceMode, setLocalWorkspaceMode] = useState<'split' | 'table' | 'visual'>(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1180px)').matches ? 'table' : 'split',
   );
@@ -657,6 +658,36 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
     </button>
   );
 
+  // Phones and tablets show the leaderboard and map as tabs; the column switch
+  // joins the tab row there instead of taking a header row of its own.
+  const columnModeSwitch = (
+      <div className="rankings-column-mode" role="group" aria-label="Leaderboard columns">
+        <span className="rankings-column-mode-label">Columns</span>
+        <div className="rankings-column-switch">
+          <Button
+            type="button"
+  
+            data-active={!fullColumns}
+            aria-pressed={!fullColumns}
+            onClick={() => setShowAdvanced(false)}
+            title="Show the primary and configured analytical metrics"
+          >
+            Key
+          </Button>
+          <Button
+            type="button"
+  
+            data-active={fullColumns}
+            aria-pressed={fullColumns}
+            onClick={() => setShowAdvanced(true)}
+            title="Show all available ranking metrics"
+          >
+            All
+          </Button>
+        </div>
+      </div>
+  );
+
   return (
     <AnalysisWorkspace view="rankings" layout={workspaceMode} fitViewport={true}>
         {/* Unified 3-Switch Scope Header Scoping Stat Tiles, Studio, & Leaderboard Table */}
@@ -695,10 +726,10 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               );
             })}</div>}
             {secondarySlices.length > 0 && (
-              <select
-                className="select-input rankings-more-cohorts"
+              <Select
+                className="rankings-more-cohorts"
                 value={secondarySelectValue}
-                onChange={(e) => setSlice(e.target.value || 'all')}
+                onValueChange={(value) => setSlice(value || 'all')}
                 aria-label={profile.moreSlicesLabel}
               >
                 <option value="">{profile.moreSlicesLabel}</option>
@@ -713,29 +744,28 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             )}
-            <select
-              className="select-input rankings-cohort-select"
+            <Select
+              className="rankings-cohort-select"
               aria-label="Filter by group"
               value={primaryPills.find((p) => normSlice === p.id || normSlice === p.manifestSliceId)?.id ?? (secondarySelectValue || 'all')}
-              onChange={(e) => setSlice(e.target.value)}
+              onValueChange={(value) => setSlice(value)}
             >
               {primaryPills.map((p) => <option key={p.id} value={p.id}>{p.id === 'all' ? `All ${nounPlural}` : p.label}</option>)}
               {secondarySlices.map((sl) => <option key={sl.id} value={normalizeSliceId(sl.id)}>{sl.label}</option>)}
-            </select>
+            </Select>
           </div>}
 
             <div
               className="rankings-scope-search"
             >
               {districtOptions.length > 0 && (
-                <select
-                  className="select-input"
+                <Select
                   style={{ width: 'auto' }}
                   value={districtSelectValue}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onValueChange={(value) => {
+                    const val = value;
                     setSlice(val === 'ALL' ? 'all' : val);
                   }}
                   aria-label="Filter by district"
@@ -746,15 +776,14 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       {d.label} ({d.count})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
 
               {profile.stateFilter && (
-                <select
-                  className="select-input"
+                <Select
                   style={{ width: 'auto' }}
                   value={stateFilter}
-                  onChange={(e) => setStateFilter(e.target.value)}
+                  onValueChange={(value) => setStateFilter(value)}
                   aria-label="Filter by US state"
                 >
                   <option value="ALL">
@@ -765,35 +794,17 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                       {st} ({cnt})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
 
-              <div
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}
-              >
-                <Search
-                  size={13}
-                  style={{
-                    position: 'absolute',
-                    left: 9,
-                    color: 'var(--muted)',
-                    pointerEvents: 'none',
-                  }}
-                />
-                <input
-                  type="search"
-                  className="search-box"
-                  style={{ paddingLeft: 28, width: 205, maxWidth: '100%' }}
-                  placeholder="Search"
-                  aria-label={`Filter ${nounPlural} by name or city`}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
+              <input
+                type="search"
+                className="search-box rankings-search-input"
+                placeholder="Search"
+                aria-label={`Filter ${nounPlural} by name or city`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
 
               {hasActiveFilters && (
                 <Button
@@ -829,7 +840,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
                   data-active={analysisEditor === 'requirements'} data-configured={requirements.length > 0} onClick={() => toggleEditor('requirements')}>
                   <ListFilter size={15} /> Requirements{requirements.length > 0 ? ` (${requirements.length})` : ''}
                 </Button>
-                {requirements.length > 0 && <QuerySelect label="Show" ariaLabel="Requirement results" value={requirementFilter} onChange={v => setRequirementFilter(v as RequirementFilter)}>
+                {requirements.length > 0 && <QuerySelect label="Show" ariaLabel="Show requirement results" value={requirementFilter} onChange={v => setRequirementFilter(v as RequirementFilter)}>
                   <option value="all">All ({scopedSites.length})</option><option value="pass">Matches ({requirementSummary.pass})</option>
                   <option value="fail">Fails ({requirementSummary.fail})</option><option value="unavailable">Unknown ({requirementSummary.unavailable})</option>
                 </QuerySelect>}
@@ -958,6 +969,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               <div className="rankings-mobile-switch" role="group" aria-label="Visible panel">
                 <Button type="button" variant="quiet"  data-active={workspaceMode !== 'visual'} aria-pressed={workspaceMode !== 'visual'} onClick={() => { if (selectedSite) setRowReveal({id: selectedSite.id}); setWorkspaceMode('table'); }}><Table2 size={14} /> Leaderboard</Button>
                 <Button type="button" variant="quiet"  data-active={workspaceMode === 'visual'} aria-pressed={workspaceMode === 'visual'} onClick={() => setWorkspaceMode('visual')}>{studioMode === 'map' ? <Globe size={14} /> : <ScatterChart size={14} />} {studioMode === 'map' ? 'Map' : 'Chart'}</Button>
+                {compactLayout && workspaceMode !== 'visual' && columnModeSwitch}
               </div>
               {summaryStats && <div className="rankings-compact-coverage">
                 <span>{isTimeMeasure ? 'Median among reached' : 'Median'}{' '}
@@ -971,36 +983,12 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               <div ref={workspaceRef} className="rankings-workspace" data-layout={workspaceMode} style={{ '--table-share': tableShare + '%' } as React.CSSProperties}>
             {/* Full Sortable Leaderboard Table */}
             <section className="surface-card rankings-table-panel" aria-label={leaderboardTitle} hidden={workspaceMode === 'visual'}>
-              <div className="card-header-row rankings-panel-header">
+              {!compactLayout && <div className="card-header-row rankings-panel-header">
                 <div className="rankings-panel-actions">
-                <div className="rankings-column-mode" role="group" aria-label="Leaderboard columns">
-                  <span className="rankings-column-mode-label">Columns</span>
-                  <div className="rankings-column-switch">
-                    <Button
-                      type="button"
-
-                      data-active={!fullColumns}
-                      aria-pressed={!fullColumns}
-                      onClick={() => setShowAdvanced(false)}
-                      title="Show the primary and configured analytical metrics"
-                    >
-                      Key
-                    </Button>
-                    <Button
-                      type="button"
-
-                      data-active={fullColumns}
-                      aria-pressed={fullColumns}
-                      onClick={() => setShowAdvanced(true)}
-                      title="Show all available ranking metrics"
-                    >
-                      All
-                    </Button>
-                  </div>
-                </div>
+                {columnModeSwitch}
                 <PaneExpandButton expanded={workspaceMode === 'table'} paneName="leaderboard" onClick={() => focusPanel('table')} />
                 </div>
-              </div>
+              </div>}
 
               <div className="table-wrap rankings-table-scroll" ref={tableWrapRef} tabIndex={0} aria-label="Scrollable rankings table">
                 <table className={`data-table${fullColumns || customColumns.length || requirements.length ? ' rankings-full-table' : ' rankings-compact-table'}${analyticalKeyColumns ? ' rankings-analytical-key-table' : ''}`} style={analyticalKeyColumns ? { minWidth: `max(100%, ${analyticalMinWidth}px)` } : undefined} data-sort={sortCol}>

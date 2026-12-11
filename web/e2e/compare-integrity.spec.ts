@@ -120,8 +120,8 @@ test.describe('touch comparison', () => {
     await expect(picker).toBeEnabled();
     await expect(first.getByRole('button', { name: /Pan map/ })).toBeVisible();
     await expect(first.locator('.compare-spatial-map-host')).not.toHaveClass(/leaflet-grab/);
-    await picker.focus();
-    await picker.press('ArrowDown');
+    await picker.click();
+    await page.locator('.ui-select-item').filter({ hasText: 'Fixture Restaurant' }).first().click();
     await expect(first.locator('.compare-spatial-route-summary')).toContainText('Fixture Restaurant');
     await first.getByRole('button', { name: /Pan map/ }).click();
     await expect(first.locator('.compare-spatial-map-host')).toHaveClass(/leaflet-grab/);

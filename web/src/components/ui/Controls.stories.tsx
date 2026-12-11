@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Download, Maximize2, Plus, Search, X } from 'lucide-react';
-import { Button, Field, IconButton, Input, Panel, SegmentedControl, Select, Toolbar } from './Controls';
+import { Button, Field, IconButton, Input, LabeledSwitch, Panel, SegmentedControl, Select, Toolbar } from './Controls';
 import { AnchoredPopover, Modal, ModalClose } from './Overlays';
 
 const meta = { title: 'Foundations/Controls', parameters: { layout: 'padded' } } satisfies Meta;
@@ -16,11 +16,14 @@ export const Actions: Story = {
 };
 
 function FieldExamples() {
-  const [value, setValue] = useState('boundary');
+  const [measure, setMeasure] = useState('count');
+  const [origin, setOrigin] = useState<'boundary' | 'point'>('boundary');
   return <Panel style={{ maxWidth: 640 }}><Toolbar>
-    <Field label="From"><Select value={value} onChange={e => setValue(e.target.value)}><option value="boundary">Boundary</option><option value="point">Main point</option></Select></Field>
+    <Field label="Measure"><Select className="query-input" aria-label="Measure" value={measure} onValueChange={setMeasure}><option value="count">Reachable places</option><option value="nearest">Nearest place</option></Select></Field>
+    <LabeledSwitch label="From" ariaLabel="Walk from" value={origin} onChange={setOrigin}
+      options={[{ value: 'boundary', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />
     <Field label="Within (min)"><Input type="number" min={0} max={25} step={0.5} defaultValue={10} /></Field>
-    <Field label="Unavailable"><Select disabled><option>Not published</option></Select></Field>
+    <Field label="Unavailable"><Select className="query-input" aria-label="Unavailable" value="none" onValueChange={() => {}} disabled><option value="none">Not published</option></Select></Field>
   </Toolbar></Panel>;
 }
 export const Fields: Story = { render: () => <FieldExamples /> };

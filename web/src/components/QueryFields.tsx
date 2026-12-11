@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Field, Select, Input } from './ui/Controls';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Field, Select, Input, LabeledSwitch } from './ui/Controls';
 import type { MetricMeasure, MetricOrigin } from '../utils/metricEngine';
 
 export const measureOptions: readonly { value: MetricMeasure; label: string }[] = [
@@ -15,7 +15,7 @@ export function QuerySelect({ label, ariaLabel, value, onChange, children }: {
   onChange: (value: string) => void; children: ReactNode;
 }) {
   return <Field label={label}>
-    <Select className="query-input" aria-label={ariaLabel} value={value} onChange={e => onChange(e.target.value)}>
+    <Select className="query-input" aria-label={ariaLabel} value={value} onValueChange={onChange}>
       {children}
     </Select>
   </Field>;
@@ -33,29 +33,41 @@ export function MeasureField({ label = 'Measure', value, onChange, lunchAvailabl
 export function OriginField({ value, onChange, ariaLabel }: {
   value: MetricOrigin; onChange: (origin: MetricOrigin) => void; ariaLabel?: string;
 }) {
-  return <QuerySelect label="From" ariaLabel={ariaLabel} value={value} onChange={v => onChange(v as MetricOrigin)}>
-    <option value="boundary">Boundary</option>
-    <option value="point">Main point</option>
-  </QuerySelect>;
+  return <LabeledSwitch label="From" ariaLabel={ariaLabel ?? 'Walk from'} value={value} onChange={onChange}
+    options={[{ value: 'boundary', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />;
 }
 
+/** Typed number that settles before it applies: a pause of a second, Enter or
+ *  leaving the field commits it. Out-of-range values snap to the nearest limit
+ *  and step instead of being ignored; Escape or an empty field restores it. */
 export function NumericField({ label, value, min, max, step, onChange }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft !== null && draft.trim()) {
-      const n = Number(draft);
-      if (Number.isFinite(n) && n >= min && n <= max && Number.isInteger((n - min) / step)) onChange(n);
-    }
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const commit = (text: string | null = draft) => {
+    window.clearTimeout(timer.current);
     setDraft(null);
+    if (text === null || text.trim() === '') return;
+    const n = Number(text);
+    if (!Number.isFinite(n)) return;
+    const snapped = Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step));
+    const next = Number(snapped.toFixed(6));
+    if (next !== value) onChange(next);
   };
   return <Field label={label}>
-    <Input className="query-input" type="number" min={min} max={max} step={step}
-      value={draft ?? value} onChange={e => setDraft(e.target.value)} onBlur={commit}
+    <Input className="query-input" type="number" min={min} max={max} step={step} title={`${min}–${max.toLocaleString()}`}
+      value={draft ?? value} onBlur={() => commit()}
+      onChange={e => {
+        const text = e.target.value;
+        setDraft(text);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => commit(text), 1000);
+      }}
       onKeyDown={e => {
-        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
-        if (e.key === 'Escape') setDraft(null);
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        if (e.key === 'Escape') { window.clearTimeout(timer.current); setDraft(null); }
       }} />
   </Field>;
 }

@@ -572,7 +572,7 @@ export const CompareSpatialMap: React.FC<CompareSpatialMapProps> = ({
           <Select aria-label={`Reachable destinations from ${summary.name}`}
             value={selectedPoi?.poi.id ?? ''}
             disabled={loading || !!loadError || reachablePois.length === 0}
-            onChange={event => selectRoute(event.target.value)}>
+            onValueChange={(value) => selectRoute(value)}>
             <option value="">{loading ? 'Loading walking data…' : loadError ? 'Walking data unavailable' :
               reachablePois.length === 0 ? (covered ? 'No reachable places' : 'No places in available data') : 'Choose a reachable place…'}</option>
             {reachablePois.map(item => <option key={item.poi.id} value={item.poi.id}>{routeLabel(item)}</option>)}

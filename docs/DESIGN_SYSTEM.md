@@ -29,6 +29,18 @@ are convenient for automated component inspection.
 - Outlined actions are prominent commands; quiet actions are contextual.
   Use IconButton with an accessible label for icon-only actions. Use controlled
   SegmentedControl for mutually exclusive settings, not for genuine navigation.
+- Name a select or input with Field: its label sits inside the box, before the
+  value, never as a small caption beside it. Use LabeledSwitch for two or three
+  short choices (From: Boundary | Main point). Self-describing filters such as
+  "All States" need no label.
+- Every typed field uses one box: `Select`/`Input` (`.select-input`) or
+  `.search-box` for search, which draws its magnifier inside the box. Fields
+  are fill only, like chips; the outline appears on hover and focus. Do not
+  add icons beside fields or one-off input styles. The command palette input
+  is the only borderless field: the whole dialog header is its box.
+- Never render a native `<select>`: its open list is drawn by the platform
+  and ignores the theme. Use `Select` (Base UI), which takes the same
+  `<option>`/`<optgroup>` children and opens the app's own list.
 - Use semantic colors and shared spacing/radius tokens. Accent color signals
   focus, selection and interaction, not decoration. Keep one visible focus ring.
 - Use one panel surface and one separation line. View CSS owns placement, not

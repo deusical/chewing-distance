@@ -1,4 +1,4 @@
-import { test, expect } from './support/test';
+import { test, expect, chooseOption } from './support/test';
 
 test('route selection follows the current Explorer results and resets directory scroll', async ({ page }) => {
   await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
@@ -407,16 +407,16 @@ test('Explorer splitters follow the pointer in both directions and advanced filt
   expect(await directory.boundingBox()).toEqual(beforeList);
   const owner = popup.getByRole('combobox', { name: 'Ownership' });
   const source = popup.getByRole('combobox', { name: 'Data source' });
-  await owner.selectOption('indie');
-  await source.selectOption('osm');
+  await chooseOption(owner, 'indie');
+  await chooseOption(source, 'osm');
   await expect.poll(() => new URL(page.url()).searchParams.get('own')).toBe('indie');
   await expect.poll(() => new URL(page.url()).searchParams.get('src')).toBe('osm');
   await page.keyboard.press('Escape');
   await expect(popup).toBeHidden();
   await expect(advanced).toBeFocused();
   await advanced.click();
-  await expect(owner).toHaveValue('indie');
-  await expect(source).toHaveValue('osm');
+  await expect(owner).toHaveAttribute('data-value', 'indie');
+  await expect(source).toHaveAttribute('data-value', 'osm');
   await page.keyboard.press('Escape');
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
     await page.setViewportSize(viewport);
@@ -429,8 +429,8 @@ test('Explorer splitters follow the pointer in both directions and advanced filt
       const r = await popup.boundingBox();
       return !!r && r.x >= 0 && r.y >= 0 && r.x + r.width <= viewport.width && r.y + r.height <= viewport.height;
     }).toBe(true);
-    await expect(owner).toHaveValue('indie');
-    await expect(source).toHaveValue('osm');
+    await expect(owner).toHaveAttribute('data-value', 'indie');
+    await expect(source).toHaveAttribute('data-value', 'osm');
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
