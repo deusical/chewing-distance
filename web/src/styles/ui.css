@@ -73,21 +73,25 @@
 /* A field that opens a list: the same box as search, with the thin muted
    chevron the custom pickers use instead of the platform's arrow. */
 .select-input {
-  appearance: none;
   width: 100%;
-  background: var(--surface-2) var(--select-chevron) no-repeat right 8px center / 13px 13px;
+  background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-control);
   min-height: var(--workspace-control-height, var(--ui-control-height));
-  padding: 0 28px 0 9px;
+  padding: 0 9px;
   font-size: 12px;
   font-weight: 400;
   text-overflow: ellipsis;
-  cursor: pointer;
   transition: border-color 120ms;
 }
-
+/* Inputs share the box; only selects get the chevron. */
+select.select-input {
+  appearance: none;
+  background: var(--surface-2) var(--select-chevron) no-repeat right 8px center / 13px 13px;
+  padding-right: 28px;
+  cursor: pointer;
+}
 .select-input:hover:not(:disabled) { border-color: var(--border-strong); }
 .select-input:disabled { opacity: .5; cursor: not-allowed; }
 
@@ -270,18 +274,44 @@
   .lens-types-sheet .lens-pop-heading { grid-column: 1 / -1; }
 }
 
+/* Field: the label lives inside the control's box (see Field in Controls). */
 .query-field {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-width: 0;
-  font-size: 12px;
-  color: var(--muted);
+  max-width: 100%;
 }
+.query-field-key {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.query-field > .select-input { padding-left: calc(16px + var(--field-key-w, 0px)); }
+.query-field:has(> :disabled) .query-field-key { opacity: .5; }
 .query-field .query-input {
   width: auto;
   max-width: 100%;
   min-width: 0;
+}
+
+/* LabeledSwitch: a short set of options keeps a plain label beside it. */
+.query-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.query-switch-key {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .visually-hidden {

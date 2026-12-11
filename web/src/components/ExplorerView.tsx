@@ -1362,7 +1362,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           {/* Collapsible Origin + Walk Controls + Secondary Drawer */}
           <div id="explorer-walk-controls" className="collapsible-filters" data-open={filtersOpen}>
             <div className="ctrl-row origin-controls">
-              <span className="ctrl-row-label" aria-hidden="true">From</span>
+              <Field label="From" className="origin-field">
               <select
                 className="select-input"
                 title={originDescription}
@@ -1400,6 +1400,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   </optgroup>
                 )}
               </select>
+              </Field>
               {originDescription && (
                 <span id="explorer-origin-description" className="visually-hidden">{originDescription}</span>
               )}
@@ -1449,7 +1450,6 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   <span>Lunch Bell</span>
                 </button>
               </div>
-              {advancedFilters}
             </div>
               {lunchMode && (
                 <div className="lunch-panel">
@@ -1531,6 +1531,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               ? `${renderedCount} of ${directoryItems.length.toLocaleString()}`
               : `${directoryItems.length.toLocaleString()} places`}
           </span>
+          {advancedFilters}
           {showCircle && kpi && kpi.barrierTrapCount > 0 && (
             <Button
               type="button"

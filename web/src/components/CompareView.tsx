@@ -1,4 +1,4 @@
-import { Button, SegmentedControl } from './ui/Controls';
+import { Button, Field, LabeledSwitch, SegmentedControl } from './ui/Controls';
 import { AnchoredPopover } from './ui/Overlays';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import React, {
@@ -451,10 +451,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
   // Compute collision-free direct end-label vertical positions at 25 min on wide viewports
   const endLabels = useMemo(() => {
     if (isCompact) return [];
+    // A curve that stops before 25 min (coverage limit) is labelled at its last point.
     const raw = selectedSeries
-      .filter((s) => s.curve[25] !== undefined)
+      .filter((s) => s.curve.length > 0)
       .map((s) => {
-        const endVal = s.curve[25];
+        const lastMin = Math.min(25, s.curve.length - 1);
+        const endVal = s.curve[lastMin];
+        const anchorX = xScale(lastMin);
         const anchorY = yScale(endVal);
         const displayName =
           s.site.short_name.length > 13
@@ -465,6 +468,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           name: displayName,
           endVal,
           color: s.color,
+          anchorX,
           anchorY,
           labelY: anchorY,
         };
@@ -487,7 +491,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
       }
     }
     return raw;
-  }, [isCompact, selectedSeries, yScale, pad.top, plotH]);
+  }, [isCompact, selectedSeries, xScale, yScale, pad.top, plotH]);
 
   const availableToAdd = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
@@ -581,36 +585,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
     <AnalysisWorkspace view="compare" mode={compareMode} fitViewport={compareMode === 'maps' && selectedSeries.length === 2}>
         {/* Top Picker & Mode Controls */}
         <section className="surface-card compare-control-card">
-          <div className="card-header-row">
-            <label className="compare-preset-control">
-              <span>Preset</span>
-              <select
-                ref={presetRef}
-                className="select-input"
-                value={activePresetValue}
-                onChange={(event) => {
-                  if (!event.target.value) return;
-                  onSetCompareIds(event.target.value.split(','));
-                }}
-                aria-label="Replace comparison selection with a preset"
-              >
-                <option value="">Preset…</option>
-                {availablePresets.map((preset) => (
-                  <option key={preset.label} value={preset.validIds.join(',')}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
-              options={[
-                { value: 'curves', label: <><LineChart size={13} /> Curves</> },
-                { value: 'maps', label: <><MapIcon size={13} /> Maps</>, disabled: selectedSeries.length !== 2,
-                  title: selectedSeries.length === 2 ? 'Compare two places spatially' : 'Maps compares exactly two places' },
-              ]} />
-          </div>
-
-          {/* Selected places + Add place */}
+          {/* Places, Add place and Preset, then the view switch */}
           <div className="compare-control-row">
             <div className="compare-selection">
               {selectedSeries.map((s) => (
@@ -722,17 +697,38 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 </AnchoredPopover>
               )}
             </div>
-
+            <Field label="Preset" className="compare-preset-control">
+              <select
+                ref={presetRef}
+                className="select-input"
+                value={activePresetValue}
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  onSetCompareIds(event.target.value.split(','));
+                }}
+                aria-label="Replace comparison selection with a preset"
+              >
+                <option value="">Choose…</option>
+                {availablePresets.map((preset) => (
+                  <option key={preset.label} value={preset.validIds.join(',')}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <SegmentedControl className="compare-view-switch" label="Comparison view" value={compareMode} onChange={onChangeCompareMode}
+              options={[
+                { value: 'curves', label: <><LineChart size={13} aria-hidden="true" /><span className="compare-view-word">Curves</span></> },
+                { value: 'maps', label: <><MapIcon size={13} aria-hidden="true" /><span className="compare-view-word">Maps</span></>, disabled: selectedSeries.length !== 2,
+                  title: selectedSeries.length === 2 ? 'Compare two places spatially' : 'Maps compares exactly two places' },
+              ]} />
           </div>
 
           {/* What to count, and where each walk starts */}
           <div className="compare-measure-row">
             <LensPicker lens={lens} onChangeLens={onChangeLens} variant="bar" />
-            <div className="compare-origin-control">
-              <span className="ctrl-row-label" aria-hidden="true">From</span>
-              <SegmentedControl label="Walk from" value={originMode} onChange={onChangeOriginMode}
-                options={[{ value: 'border', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />
-            </div>
+            <LabeledSwitch label="From" ariaLabel="Walk from" value={originMode} onChange={onChangeOriginMode}
+              options={[{ value: 'border', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />
           </div>
         </section>
 
@@ -798,6 +794,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
           )
         ) : (
           <>
+        {/* The chart and its exact counts sit side by side on wide screens */}
+        <div className="compare-curves-row">
         {/* Cumulative Reachability Curve (0–25 min) */}
         <section className="surface-card compare-curve-panel">
           <div
@@ -843,8 +841,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 </span>
               )}
 
-              {/* Persistent Series Legend with Line Keys */}
-              <div className="viz-legend">
+              {/* Wide charts name each line at its end; narrow ones need the legend */}
+              {isCompact && <div className="viz-legend">
                 {selectedSeries.map((s) => (
                   <span key={s.site.id} className="viz-legend-item">
                     <span
@@ -854,7 +852,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     <span>{s.site.short_name}</span>
                   </span>
                 ))}
-              </div>
+              </div>}
 
               {/* Linear / Log Y-Scale Toggle */}
               <div className="nav-tabs" role="group" aria-label="Y-axis scale">
@@ -1044,7 +1042,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     return (
                       <g key={`endlbl-${lbl.id}`}>
                         <line
-                          x1={endX + 6}
+                          x1={lbl.anchorX + 6}
                           y1={lbl.anchorY}
                           x2={endX + 17}
                           y2={lbl.labelY}
@@ -1218,6 +1216,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
           <p className="card-subtitle compare-milestones-note">Underlined values are highest when every place has data. — Unavailable.</p>
         </section>
+        </div>
 
         {/* Site context and structural metrics */}
         <div className="compare-cards-grid" data-count={selectedSeries.length}>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Field, Select, Input } from './ui/Controls';
+import { Field, Select, Input, LabeledSwitch } from './ui/Controls';
 import type { MetricMeasure, MetricOrigin } from '../utils/metricEngine';
 
 export const measureOptions: readonly { value: MetricMeasure; label: string }[] = [
@@ -33,10 +33,8 @@ export function MeasureField({ label = 'Measure', value, onChange, lunchAvailabl
 export function OriginField({ value, onChange, ariaLabel }: {
   value: MetricOrigin; onChange: (origin: MetricOrigin) => void; ariaLabel?: string;
 }) {
-  return <QuerySelect label="From" ariaLabel={ariaLabel} value={value} onChange={v => onChange(v as MetricOrigin)}>
-    <option value="boundary">Boundary</option>
-    <option value="point">Main point</option>
-  </QuerySelect>;
+  return <LabeledSwitch label="From" ariaLabel={ariaLabel ?? 'Walk from'} value={value} onChange={onChange}
+    options={[{ value: 'boundary', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />;
 }
 
 export function NumericField({ label, value, min, max, step, onChange }: {

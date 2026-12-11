@@ -1,5 +1,6 @@
 import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Field } from './ui/Controls';
 import {
   computeLogTicks,
   compactMeasurementLabel,
@@ -449,21 +450,9 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
             gap: 10,
           }}
         >
-          <label
-            className="rankings-scatter-axis-field"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--muted)',
-            }}
-          >
-            <span>X-Axis</span>
+          <Field label="X-Axis" className="rankings-scatter-axis-field">
             <select
               className="select-input"
-              style={{ width: 'auto', maxWidth: '100%', minWidth: 0 }}
               value={effectiveX}
               onChange={(e) => onChangeX(e.target.value as ScatterXMetric)}
             >
@@ -473,23 +462,11 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
-          <label
-            className="rankings-scatter-axis-field"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--muted)',
-            }}
-          >
-            <span>Y-Axis</span>
+          <Field label="Y-Axis" className="rankings-scatter-axis-field">
             <select
               className="select-input"
-              style={{ width: 'auto', maxWidth: '100%', minWidth: 0 }}
               value={effectiveY}
               title={yLabel}
               onChange={(e) => onChangeY(e.target.value as ScatterYMetric)}
@@ -500,7 +477,7 @@ export const ScatterStudio: React.FC<ScatterStudioProps> = ({
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
           <div
             style={{

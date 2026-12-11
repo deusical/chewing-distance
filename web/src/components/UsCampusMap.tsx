@@ -1,5 +1,5 @@
 import { observeSettledWorkspaceSize } from '../utils/workspaceResize';
-import { Button } from './ui/Controls';
+import { Button, Field } from './ui/Controls';
 import { formatQueryResult } from '../utils/metricEngine';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -426,26 +426,11 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
           gap: 10,
         }}
       >
-        <div
-          className="rankings-map-metric-field"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 8,
-            minWidth: 0,
-          }}
-        >
-          <span
-            style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}
-          >
-            Map metric
-          </span>
+        <Field label="Map metric" className="rankings-map-metric-field">
           <select
             className="select-input"
             aria-label="Map metric"
             title={metricOptions.find(opt => opt.id === effectiveMetric)?.label}
-            style={{ width: 'auto', maxWidth: '100%' }}
             value={effectiveMetric}
             onChange={(e) => onChangeMetric(e.target.value as UsMapMetric)}
           >
@@ -455,7 +440,7 @@ export const UsCampusMap: React.FC<UsCampusMapProps> = ({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
         {/* Map key; the view buttons float on the map itself */}
         <div

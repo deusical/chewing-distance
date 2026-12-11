@@ -16,7 +16,6 @@
   min-width: 0;
 }
 .rankings-scope-main { justify-content: flex-start; }
-.rankings-scope-search { margin-left: auto; }
 .collection-picker { flex: 0 1 320px; min-width: 0; max-width: 100%; }
 .collection-picker-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--workspace-control-height, var(--ui-control-height));
@@ -223,7 +222,7 @@
 .rankings-inspector-close { padding-inline: 6px; }
 .rankings-primary-heading { display: flex; flex-direction: column; gap: 2px; text-align: right; min-width: 0; }
 .rankings-primary-heading strong { color: var(--text-secondary); font-size: 11.5px; font-weight: 650; }
-.rankings-primary-heading small { color: var(--muted); font-size: 10.5px; font-weight: 400; }
+.rankings-primary-heading small { color: var(--muted); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
 .rankings-workspace .data-table th[aria-sort='ascending'] .rankings-sort-button,
 .rankings-workspace .data-table th[aria-sort='descending'] .rankings-sort-button { color: var(--text); }
 .rankings-workspace .data-table th[aria-sort='ascending'] .rankings-sort-button svg,
@@ -642,6 +641,9 @@
     font-variant-numeric: tabular-nums;
   }
   .rankings-compact-coverage strong { color: var(--text-secondary); font-weight: 600; }
+  /* The column switch joins the tab row (see RankingsView). */
+  .rankings-mobile-switch .rankings-column-mode { margin-left: auto; align-self: center; }
+  .rankings-mobile-switch .rankings-column-mode-label { display: none; }
   .rankings-workspace .rankings-panel-focus { display: none; }
   .rankings-inspector-actions { margin-left: auto; }
   .rankings-site-inspector { gap: 8px; }
@@ -682,6 +684,9 @@
   .rankings-scope-main .rankings-cohort-select { width: 100%; }
   .rankings-scope-search > .select-input { max-width: 34%; }
   .rankings-scope-search > div:has(> input[type='search']) { flex: 1 1 80px; min-width: 80px; }
+  /* The measurement summary above already names the walk; keep the heading short. */
+  .rankings-primary-heading small,
+  .rankings-compact-coverage .rankings-legend { display: none; }
 
   .rankings-workspace .rankings-table-panel,
   .rankings-workspace .rankings-visual-panel {
@@ -739,14 +744,8 @@
     min-width: 0;
   }
 
-  .rankings-scatter-axis-field > span {
-    flex: 0 0 42px;
-  }
-
   .rankings-scatter-axis-field .select-input {
-    flex: 1 1 0;
-    width: 0 !important;
-    max-width: 100%;
+    width: 100%;
   }
 
   .rankings-cluster-key-long,

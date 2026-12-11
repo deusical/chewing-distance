@@ -103,7 +103,7 @@ test('requirements filter, custom sorting, CSV and URL share the same scope', as
   await rules.getByRole('button', { name: 'Edit requirement r1' }).click();
   await rules.getByRole('button', { name: 'Add requirement' }).click();
   await setNumber(page, 'Minimum places', '1');
-  await rules.locator('.analytics-editor select').selectOption('point');
+  await rules.locator('.analytics-editor').getByRole('button', { name: 'Main point' }).click();
   await rules.getByRole('button', { name: 'Edit requirement r2' }).click();
   await expect.poll(() => JSON.parse(params(page).get('rreq') ?? '[]')).toEqual([
     { id: 'r1', lens: 'food', origin: 'boundary', minutes: 10, minCount: 2 },

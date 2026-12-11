@@ -1,4 +1,5 @@
 import { Button, Panel, Toolbar } from './ui/Controls';
+import { useMediaQuery } from '../utils/useMediaQuery';
 import { MeasurementPicker } from './MeasurementPicker';
 import { QuerySelect } from './QueryFields';
 import { WorkspaceSplitHandle, PaneExpandButton } from './WorkspaceControls';
@@ -201,6 +202,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
   const [showAdvanced, setShowAdvanced] = useState<boolean | null>(null);
   const [localStateFilter, setLocalStateFilter] = useState<string>('ALL');
   const [localSearchQuery, setLocalSearchQuery] = useState<string>('');
+  const compactLayout = useMediaQuery('(max-width: 1180px)');
   const [localWorkspaceMode, setLocalWorkspaceMode] = useState<'split' | 'table' | 'visual'>(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1180px)').matches ? 'table' : 'split',
   );
@@ -657,6 +659,36 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
     </button>
   );
 
+  // Phones and tablets show the leaderboard and map as tabs; the column switch
+  // joins the tab row there instead of taking a header row of its own.
+  const columnModeSwitch = (
+      <div className="rankings-column-mode" role="group" aria-label="Leaderboard columns">
+        <span className="rankings-column-mode-label">Columns</span>
+        <div className="rankings-column-switch">
+          <Button
+            type="button"
+  
+            data-active={!fullColumns}
+            aria-pressed={!fullColumns}
+            onClick={() => setShowAdvanced(false)}
+            title="Show the primary and configured analytical metrics"
+          >
+            Key
+          </Button>
+          <Button
+            type="button"
+  
+            data-active={fullColumns}
+            aria-pressed={fullColumns}
+            onClick={() => setShowAdvanced(true)}
+            title="Show all available ranking metrics"
+          >
+            All
+          </Button>
+        </div>
+      </div>
+  );
+
   return (
     <AnalysisWorkspace view="rankings" layout={workspaceMode} fitViewport={true}>
         {/* Unified 3-Switch Scope Header Scoping Stat Tiles, Studio, & Leaderboard Table */}
@@ -958,6 +990,7 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               <div className="rankings-mobile-switch" role="group" aria-label="Visible panel">
                 <Button type="button" variant="quiet"  data-active={workspaceMode !== 'visual'} aria-pressed={workspaceMode !== 'visual'} onClick={() => { if (selectedSite) setRowReveal({id: selectedSite.id}); setWorkspaceMode('table'); }}><Table2 size={14} /> Leaderboard</Button>
                 <Button type="button" variant="quiet"  data-active={workspaceMode === 'visual'} aria-pressed={workspaceMode === 'visual'} onClick={() => setWorkspaceMode('visual')}>{studioMode === 'map' ? <Globe size={14} /> : <ScatterChart size={14} />} {studioMode === 'map' ? 'Map' : 'Chart'}</Button>
+                {compactLayout && workspaceMode !== 'visual' && columnModeSwitch}
               </div>
               {summaryStats && <div className="rankings-compact-coverage">
                 <span>{isTimeMeasure ? 'Median among reached' : 'Median'}{' '}
@@ -971,36 +1004,12 @@ export const RankingsView: React.FC<RankingsViewProps> = ({
               <div ref={workspaceRef} className="rankings-workspace" data-layout={workspaceMode} style={{ '--table-share': tableShare + '%' } as React.CSSProperties}>
             {/* Full Sortable Leaderboard Table */}
             <section className="surface-card rankings-table-panel" aria-label={leaderboardTitle} hidden={workspaceMode === 'visual'}>
-              <div className="card-header-row rankings-panel-header">
+              {!compactLayout && <div className="card-header-row rankings-panel-header">
                 <div className="rankings-panel-actions">
-                <div className="rankings-column-mode" role="group" aria-label="Leaderboard columns">
-                  <span className="rankings-column-mode-label">Columns</span>
-                  <div className="rankings-column-switch">
-                    <Button
-                      type="button"
-
-                      data-active={!fullColumns}
-                      aria-pressed={!fullColumns}
-                      onClick={() => setShowAdvanced(false)}
-                      title="Show the primary and configured analytical metrics"
-                    >
-                      Key
-                    </Button>
-                    <Button
-                      type="button"
-
-                      data-active={fullColumns}
-                      aria-pressed={fullColumns}
-                      onClick={() => setShowAdvanced(true)}
-                      title="Show all available ranking metrics"
-                    >
-                      All
-                    </Button>
-                  </div>
-                </div>
+                {columnModeSwitch}
                 <PaneExpandButton expanded={workspaceMode === 'table'} paneName="leaderboard" onClick={() => focusPanel('table')} />
                 </div>
-              </div>
+              </div>}
 
               <div className="table-wrap rankings-table-scroll" ref={tableWrapRef} tabIndex={0} aria-label="Scrollable rankings table">
                 <table className={`data-table${fullColumns || customColumns.length || requirements.length ? ' rankings-full-table' : ' rankings-compact-table'}${analyticalKeyColumns ? ' rankings-analytical-key-table' : ''}`} style={analyticalKeyColumns ? { minWidth: `max(100%, ${analyticalMinWidth}px)` } : undefined} data-sort={sortCol}>
