@@ -157,7 +157,7 @@ test('Lunch Bell inputs stay with the primary budget rather than the advanced fi
   const filters = page.getByRole('button', { name: 'More filters' });
   await expect(filters).toHaveAttribute('aria-expanded', 'false');
   await filters.click();
-  await expect(page.getByText('Show straight-line reach & barriers')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Ownership' })).toBeVisible();
   await filters.click();
   await expect(page.getByLabel('Total Break (min)')).toBeVisible();
   await lunch.click();

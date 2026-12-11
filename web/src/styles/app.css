@@ -576,6 +576,14 @@ input:focus-visible,
   height: 100%;
   min-height: 0;
   background: var(--bg);
+  container: map-stage / inline-size;
+}
+
+/* The map's own width decides, since the sidebar is resizable: when the hint
+   would wrap beside the map actions, the actions keep the room. */
+@container map-stage (max-width: 680px) {
+  .map-stage .map-hint-pill { display: none; }
+  .map-stage .map-top-bar { justify-content: flex-end; }
 }
 
 .leaflet-host {
@@ -2156,10 +2164,8 @@ html[data-theme='light'] .leaflet-control-attribution {
 .explorer-advanced-popover { width: 320px; padding: 8px; }
 .explorer-advanced-fields { display: grid; gap: 6px; }
 .explorer-advanced-fields .query-field { display: flex; }
-.secondary-filter-check { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
-.secondary-filter-check input { flex-shrink: 0; margin: 0; accent-color: var(--accent); }
 @media (max-width: 960px) {
-  .explorer-more-filters, .secondary-filter-check { min-height: 36px; }
+  .explorer-more-filters { min-height: 36px; }
 }
 
 @media (max-width: 680px) {
@@ -2341,6 +2347,10 @@ html[data-theme='light'] .leaflet-control-attribution {
 }
 .origin-reset-btn:hover { text-decoration: underline; }
 .explorer-sidebar .lens-type-trigger strong { max-width: 72px; }
+/* The sidebar is narrow: slightly tighter chips keep the eight categories
+   and Combine on two rows at the default width instead of three. */
+.explorer-sidebar .lens-picker .chip-btn { padding-inline: 7px; }
+.explorer-sidebar .lens-type-trigger { padding-inline: 7px 6px; }
 .explorer-sidebar .lens-selection { align-items: center; }
 .explorer-sidebar .lens-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .explorer-sidebar .lens-pill { flex-shrink: 0; }
@@ -2407,6 +2417,10 @@ html[data-theme='light'] .leaflet-control-attribution {
   box-shadow: var(--shadow-sm);
 }
 .explorer-fit-btn:disabled { opacity: .5; cursor: default; }
+.explorer-fit-btn:hover:not(:disabled) { background: var(--surface-2); }
+/* On, the overlay reads like the chosen basemap: the accent wash. */
+.explorer-overlay-btn[data-active='true'],
+.explorer-overlay-btn[data-active='true']:hover { background: var(--accent-soft); }
 .explorer-map-context { display: none; }
 @media (max-width: 960px) {
   .explorer-grid[data-mobile-pane='map'] .explorer-map-context {

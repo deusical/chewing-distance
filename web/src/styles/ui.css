@@ -364,6 +364,34 @@ input.select-input:focus,
   white-space: nowrap;
 }
 .query-field > .select-input { padding-left: calc(16px + var(--field-key-w, 0px)); }
+.query-number-field > .select-input { width: 100%; font-variant-numeric: tabular-nums; padding-right: 52px; -moz-appearance: textfield; appearance: textfield; }
+.query-number-field > .select-input::-webkit-inner-spin-button,
+.query-number-field > .select-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* App-drawn − / + inside the box, in place of the platform's spinner. */
+.query-steppers {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  gap: 1px;
+}
+.query-steppers button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--ui-radius-control) - 2px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.query-steppers button:hover:not(:disabled) { background: var(--surface-1); color: var(--text); }
+.query-steppers button:disabled { opacity: .35; cursor: default; }
 .query-field:has(> :disabled, > [data-disabled]) .query-field-key { opacity: .5; }
 .query-field .query-input {
   width: auto;

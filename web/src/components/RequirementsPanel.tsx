@@ -4,7 +4,7 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MeasureField, OriginField, NumericField } from './QueryFields';
 import { LensPicker } from './LensPicker';
 import {
-  MAX_CUSTOM_COLUMNS, MAX_METRIC_MINUTES, MAX_REQUIREMENTS, MAX_TARGET_COUNT,
+  MAX_CUSTOM_COLUMNS, MAX_METRIC_MINUTES, MAX_REQUIREMENTS, MAX_TARGET_INPUT,
   customMetricColumnLabel, originLabel, sanitizeMetricQuery,
   type CustomMetricColumn, type MetricQuery, type Requirement, type RequirementSummary,
 } from '../utils/analyticalWorkspace';
@@ -83,7 +83,7 @@ export function RequirementsPanel({ requirements, onChange, summary, defaultLens
       <div className="analytics-fields">
         <OriginField value={r.origin} onChange={origin => update(r.id, { origin })} />
         <NumericField label="Within (min)" value={r.minutes} min={0} max={MAX_METRIC_MINUTES} step={0.5} onChange={minutes => update(r.id, { minutes })} />
-        <NumericField label="Minimum places" value={r.minCount} min={1} max={MAX_TARGET_COUNT} step={1} onChange={minCount => update(r.id, { minCount })} />
+        <NumericField label="Minimum places" value={r.minCount} min={1} max={MAX_TARGET_INPUT} step={1} onChange={minCount => update(r.id, { minCount })} />
       </div>
     </EditorItem>)}
     {requirements.length > 1 && <Button type="button" variant="quiet" className="analytics-clear" onClick={() => { onChange([]); setEditingId(null); }}>Clear requirements</Button>}
@@ -130,7 +130,7 @@ export function CustomColumnsPanel({ columns, onChange, defaultQuery = DEFAULT_Q
           min={query.measure === 'gain' ? (query.fromMinutes ?? 0) + 0.5 : 0}
           max={MAX_METRIC_MINUTES} step={0.5} onChange={minutes => update(id, { ...query, minutes })} />
         {query.measure === 'time_to_count' && <NumericField label="Target places" value={query.count ?? 1}
-          min={1} max={MAX_TARGET_COUNT} step={1} onChange={count => update(id, { ...query, count })} />}
+          min={1} max={MAX_TARGET_INPUT} step={1} onChange={count => update(id, { ...query, count })} />}
       </div>
     </EditorItem>)}
     {columns.length > 1 && <Button type="button" variant="quiet" className="analytics-clear" onClick={() => { onChange([]); setEditingId(null); }}>Clear custom columns</Button>}

@@ -55,12 +55,14 @@
 .analytics-item-row { padding-block: 4px; }
 .analytics-item-label { display: flex; flex-wrap: wrap; align-items: baseline; flex: 1 1 140px; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
 .analytics-row-actions { flex-wrap: nowrap; gap: 3px; }
-.analytics-editor { padding: 10px; margin-bottom: 8px; background: var(--surface-2); border-radius: var(--ui-radius-control); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; min-width: 0; }
+/* Outlined, not filled: its fields and chips carry the fill. */
+.analytics-editor { padding: 10px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--ui-radius-control); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; min-width: 0; }
 .analytics-editor .lens-picker { flex: 0 1 680px; width: auto; min-width: 0; }
 .analytics-editor .analytics-fields { flex: 0 1 auto; }
 .analytics-fields { gap: 8px 12px; }
-.analytics-fields .query-field > input,
-.primary-query-fields .query-field > input { width: calc(var(--field-key-w, 0px) + 72px); font-variant-numeric: tabular-nums; }
+/* Size the number field, not its input, so the − / + stay inside the box. */
+.analytics-fields .query-number-field,
+.primary-query-fields .query-number-field { width: calc(var(--field-key-w, 0px) + 100px); }
 .analytics-clear { align-self: flex-start; margin-top: 6px; }
 .analytics-remove:hover, .analytics-clear:hover { color: var(--poi-strict); }
 .analytics-empty { margin: 4px 0 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -95,6 +97,7 @@
   }
   .primary-query-fields .query-field { display: flex; }
   .primary-query-fields .query-input { width: 100%; }
+  .primary-query-fields .query-number-field { width: 100%; }
   .rankings-query-actions { gap: 4px; }
   .rankings-query-actions .workspace-action { flex: 0 0 auto; padding-inline: 2px 8px; }
   .rankings-query-actions .rankings-export { margin-left: auto; }
@@ -104,6 +107,7 @@
   .rankings-query-actions .query-input { flex: 1; }
   .analytics-editor .lens-picker, .analytics-editor .analytics-fields { flex: 1 1 100%; }
   .analytics-fields .query-field { flex: 1 1 100px; }
+  .analytics-fields .query-number-field { flex-basis: calc(var(--field-key-w, 0px) + 110px); }
   .analytics-fields .query-input { width: 100%; }
   .analytics-item-row { gap: 4px; }
   .analytics-editor { padding: 8px; }
