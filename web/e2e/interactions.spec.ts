@@ -199,6 +199,7 @@ test('primary query changes map, scatter and ascending sort together', async ({ 
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Nearest"]')).toBeVisible();
   await chooseOption(measure, 'time_to_count');
   await picker.getByRole('spinbutton', { name: 'Target places' }).fill('5');
+  await picker.getByRole('spinbutton', { name: 'Target places' }).press('Enter');
   await expect.poll(() => params(page).get('rhorizon')).toBe('time_to_count:boundary:25:5');
   await expect(page.locator('.rankings-visual-panel svg[aria-label*="Time to 5"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Map' }).click();

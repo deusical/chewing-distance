@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Field, Select, Input, LabeledSwitch } from './ui/Controls';
 import type { MetricMeasure, MetricOrigin } from '../utils/metricEngine';
 
@@ -37,28 +37,37 @@ export function OriginField({ value, onChange, ariaLabel }: {
     options={[{ value: 'boundary', label: 'Boundary' }, { value: 'point', label: 'Main point' }]} />;
 }
 
+/** Typed number that settles before it applies: a pause of a second, Enter or
+ *  leaving the field commits it. Out-of-range values snap to the nearest limit
+ *  and step instead of being ignored; Escape or an empty field restores it. */
 export function NumericField({ label, value, min, max, step, onChange }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void;
 }) {
-  // A valid number applies as soon as it is typed or stepped; a partial or
-  // out-of-range entry waits, and leaving the field restores the last value.
   const [draft, setDraft] = useState<string | null>(null);
-  const valid = (text: string) => {
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const commit = (text: string | null = draft) => {
+    window.clearTimeout(timer.current);
+    setDraft(null);
+    if (text === null || text.trim() === '') return;
     const n = Number(text);
-    return text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max && Number.isInteger((n - min) / step) ? n : null;
+    if (!Number.isFinite(n)) return;
+    const snapped = Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step));
+    const next = Number(snapped.toFixed(6));
+    if (next !== value) onChange(next);
   };
-  const commit = () => setDraft(null);
   return <Field label={label}>
-    <Input className="query-input" type="number" min={min} max={max} step={step}
-      value={draft ?? value} onBlur={commit}
+    <Input className="query-input" type="number" min={min} max={max} step={step} title={`${min}–${max.toLocaleString()}`}
+      value={draft ?? value} onBlur={() => commit()}
       onChange={e => {
-        setDraft(e.target.value);
-        const n = valid(e.target.value);
-        if (n !== null && n !== value) onChange(n);
+        const text = e.target.value;
+        setDraft(text);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => commit(text), 1000);
       }}
       onKeyDown={e => {
-        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
-        if (e.key === 'Escape') setDraft(null);
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        if (e.key === 'Escape') { window.clearTimeout(timer.current); setDraft(null); }
       }} />
   </Field>;
 }
