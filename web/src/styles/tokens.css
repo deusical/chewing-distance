@@ -11,6 +11,8 @@ html[data-theme='dark'] {
   --text: #f1f3f8;
   --text-secondary: #b7c0d4;
   --muted: #8a94aa;
+  /* The select chevron: the same thin muted mark as the custom pickers. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --accent: #3987e5;
   --accent-hover: #5598e7;
   --accent-text: #73aaf0;
@@ -53,6 +55,7 @@ html[data-theme='light'] {
   --text: #0f172a;
   --text-secondary: #334155;
   --muted: #4b596e;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b596e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --accent: #1d61b8;
   --accent-hover: #154c94;
   --accent-text: #154c94;

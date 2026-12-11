@@ -41,15 +41,20 @@ test('phone filters retain readable labels and short landscape packs query actio
   await page.goto('/?view=rankings&col=universities');
   const state = page.getByRole('combobox', { name: 'Filter by US state' });
   await expect(state).toBeVisible();
-  const room = await state.evaluate((el: HTMLSelectElement) => {
+  const { room, chevronRoom } = await state.evaluate((el: HTMLSelectElement) => {
     const style = getComputedStyle(el);
     const context = document.createElement('canvas').getContext('2d')!;
     context.font = style.font;
-    return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      - context.measureText(el.options[el.selectedIndex].text).width;
+    return {
+      room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        - context.measureText(el.options[el.selectedIndex].text).width,
+      chevronRoom: parseFloat(style.paddingRight),
+    };
   });
-  // Leave space for the native select arrow as well as the current option.
-  expect(room).toBeGreaterThanOrEqual(16);
+  // The current option fits (allowing for a rounded clientWidth), and the right
+  // padding holds the 13px chevron drawn 8px from the edge.
+  expect(room).toBeGreaterThanOrEqual(-1);
+  expect(chevronRoom).toBeGreaterThanOrEqual(21);
   await expect(page.getByRole('searchbox', { name: /Filter campuses/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 

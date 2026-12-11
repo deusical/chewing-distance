@@ -1472,17 +1472,19 @@ html[data-theme='light'] .leaflet-control-attribution {
 
   .basemap-btn { min-height: 30px; }
 
-  /* Prevent iOS Safari auto-zoom on input/select focus (>= 16px) */
-  .cmd-input,
-  .search-box,
-  .select-input,
-  .lunch-num-input,
-  input[type='search'],
-  input[type='text'],
-  input[type='number'],
-  select,
-  .query-field .query-input {
-    font-size: 16px;
+  /* iOS Safari zooms into fields under 16px on focus. Only iOS WebKit
+     supports -webkit-touch-callout, so other phones keep the UI's 12px. */
+  @supports (-webkit-touch-callout: none) {
+    .cmd-input,
+    .search-box,
+    .select-input,
+    .lunch-num-input,
+    input[type='search'],
+    input[type='text'],
+    input[type='number'],
+    select {
+      font-size: 16px;
+    }
   }
 
   /* Soft-keyboard-safe CommandModal positioning near top */

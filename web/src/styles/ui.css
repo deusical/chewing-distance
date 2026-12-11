@@ -70,17 +70,26 @@
   color: var(--text);
 }
 
+/* A field that opens a list: the same box as search, with the thin muted
+   chevron the custom pickers use instead of the platform's arrow. */
 .select-input {
+  appearance: none;
   width: 100%;
-  background: var(--surface-2);
+  background: var(--surface-2) var(--select-chevron) no-repeat right 8px center / 13px 13px;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-control);
   min-height: var(--workspace-control-height, var(--ui-control-height));
-  padding: 0 9px;
-  font-size: 12.5px;
-  font-weight: 500;
+  padding: 0 28px 0 9px;
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 120ms;
 }
+
+.select-input:hover:not(:disabled) { border-color: var(--border-strong); }
+.select-input:disabled { opacity: .5; cursor: not-allowed; }
 
 .select-input:focus,
 .search-box:focus {
@@ -273,16 +282,7 @@
   width: auto;
   max-width: 100%;
   min-width: 0;
-  min-height: var(--workspace-control-height, var(--ui-control-height));
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 550;
-  border-radius: var(--ui-radius-control);
-  background: var(--surface-1);
 }
-.query-field .query-input:hover { border-color: var(--border-strong); }
-.query-field .query-input:focus { border-color: var(--accent); outline: none; }
-.query-field .query-input:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 
 .visually-hidden {
   position: absolute;
