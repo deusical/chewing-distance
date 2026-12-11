@@ -15,6 +15,7 @@ import 'leaflet/dist/leaflet.css';
 import {
   Check,
   ChevronDown,
+  ChartColumn,
   ChevronUp,
   Clock,
   Compass,
@@ -36,6 +37,7 @@ import {
   computeLunchBellBudget,
   DEFAULT_WALK_MPS,
   evaluatePois,
+  poiWalkSeconds,
   resolveOrigin,
   runDijkstra,
   snapPoint,
@@ -59,6 +61,9 @@ import { buildReachabilityNetworkSegments } from '../utils/mapReachability';
 import { makeBasemapGroup, readCssToken } from '../utils/mapVisuals';
 import { LensPicker } from './LensPicker';
 import { ExplorerDestinationRow } from './ExplorerDestinationRow';
+import { ExplorerInsights } from './ExplorerInsights';
+import { getDomainCoverage } from '../utils/domainCoverage';
+import { buildMix, detourStats, nearestMinutes, peerStats, typicalGroupShares } from '../utils/insights';
 import type {
   BasemapMode,
   CollectionId,
@@ -68,6 +73,7 @@ import type {
   EvaluatedPoi,
   IndexedSite,
   LatLon,
+  NormalizedGroupMetrics,
   OwnershipMode,
   ResolvedOrigin,
   SiteSummary,
@@ -93,6 +99,10 @@ export interface ExplorerViewProps {
   theme: ThemeMode;
   walkMps: number;
   inCompare: boolean;
+  insightsOpen: boolean;
+  sites: readonly SiteSummary[];
+  groupMetrics: NormalizedGroupMetrics | null;
+  onChangeInsights: (open: boolean) => void;
   onChangeOrigin: (originId: string) => void;
   onChangeWalkMins: (mins: number) => void;
   onChangeLens: (lens: string) => void;
@@ -137,6 +147,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   theme,
   walkMps = DEFAULT_WALK_MPS,
   inCompare,
+  insightsOpen,
+  sites,
+  groupMetrics,
+  onChangeInsights,
   onChangeOrigin,
   onChangeWalkMins,
   onChangeLens,
@@ -173,7 +187,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const [visibleCount, setVisibleCount] = useState<number>(200);
 
   // Multi-device responsive layout & progressive disclosure state (<= 960px contract)
-  const [mobilePane, setMobilePane] = useState<'split' | 'map' | 'list'>('split');
+  const [mobilePane, setMobilePane] = useState<'split' | 'map' | 'list' | 'insights'>(
+    () => (insightsOpen && window.innerWidth <= 960 ? 'insights' : 'split'));
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [secondaryOpen, setSecondaryOpen] = useState<boolean>(false);
   const [legendOpen, setLegendOpen] = useState<boolean>(false);
@@ -454,32 +469,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       if (ownershipMode === 'chain' && p.ch !== 1) continue;
       if (srcFilter !== 'all' && !p.src.includes(srcFilter)) continue;
 
-      let walkS: number;
-      if (origin.interiorSet && origin.interiorSet.has(p.e)) {
-        walkS = p.sd / walkMps;
-      } else if (origin.kind !== 'border' && origin.edgeIdx === p.e) {
-        const e = site.edges[p.e];
-        if (!e) continue;
-        const directS =
-          Math.abs(origin.fracFromU - p.f) * e[3] + p.sd / walkMps;
-        const viaNodes =
-          Math.min(
-            dj.bestT[e[0]] + p.f * e[3],
-            dj.bestT[e[1]] + (1 - p.f) * e[3],
-          ) +
-          p.sd / walkMps;
-        walkS = Math.min(directS, viaNodes);
-      } else {
-        const e = site.edges[p.e];
-        if (!e) continue;
-        walkS =
-          Math.min(
-            dj.bestT[e[0]] + p.f * e[3],
-            dj.bestT[e[1]] + (1 - p.f) * e[3],
-          ) +
-          p.sd / walkMps;
-      }
-
+      const walkS = poiWalkSeconds(site, origin, dj, p, walkMps);
       if (walkS / 60 <= effectiveWalkMins) {
         const tCode = typeof p.t === 'number' ? p.t : inferV2PoiTypeCode(p);
         if (counts.has(tCode)) counts.set(tCode, counts.get(tCode)! + 1);
@@ -1032,6 +1022,55 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const kind = routingState?.origin.kind ?? originId.split(':')[0];
   const originKind = kind === 'border' ? 'Boundary' : kind === 'custom' ? 'Custom pin' : 'Point';
   const originLabel = kind === 'custom' ? 'your map pin' : routingState?.origin.label ?? null;
+
+  // Insights: a desktop side panel, or its own pane on narrow screens.
+  const insightsShown = insightsOpen || mobilePane === 'insights';
+  const showPane = (pane: 'split' | 'map' | 'list') => {
+    if (insightsOpen) onChangeInsights(false);
+    setMobilePane(pane);
+  };
+  const openInsights = (open: boolean) => {
+    onChangeInsights(open);
+    if (window.innerWidth <= 960) setMobilePane(open ? 'insights' : 'split');
+  };
+  const coveredDomains = useMemo(() => siteSummary?.graph_hash
+    ? TAXONOMY_DOMAINS.map(d => d.domain).filter(d => getDomainCoverage(siteSummary, d) !== 'unavailable')
+    : [], [siteSummary]);
+  const insightsLoading = insightsShown && !!site && coveredDomains.some(d => !site.loadedDomains?.has(d));
+  useEffect(() => {
+    if (!insightsLoading) return;
+    let active = true;
+    fetchSiteBundle(siteId, coveredDomains.join(','), { summary: siteSummary })
+      .then(loaded => { if (active) setSite(prev => (prev && prev.id === loaded.id ? loaded : prev)); })
+      .catch(() => { /* the panel keeps showing what is loaded */ });
+    return () => { active = false; };
+  }, [insightsLoading, siteId, coveredDomains, siteSummary]);
+  const peerIds = useMemo(() => sites
+    .filter(s => s.collection === collectionCtx.collectionId || s.collections?.includes(collectionCtx.collectionId))
+    .map(s => s.id), [sites, collectionCtx.collectionId]);
+  const typicalShares = useMemo(
+    () => (insightsShown ? typicalGroupShares(peerIds, groupMetrics) : new Map<string, number>()),
+    [insightsShown, peerIds, groupMetrics]);
+  const insightMix = useMemo(
+    () => (insightsShown && site && liveCodeCounts ? buildMix(liveCodeCounts, site.loadedDomains, typicalShares) : null),
+    [insightsShown, site, liveCodeCounts, typicalShares]);
+  const peerOrigin = kind === 'border' ? 'boundary' : 'point';
+  const insightPeers = useMemo(
+    () => (insightsShown && siteSummary
+      ? peerStats(sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics)
+      : null),
+    [insightsShown, sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics]);
+  const insightDetour = useMemo(
+    () => (insightsShown && dataReady && site && dijkstraState
+      ? detourStats(site, dijkstraState.origin, dijkstraState.dj,
+        { lens, walkMins: effectiveWalkMins, ownershipMode, srcFilter, walkMps })
+      : null),
+    [insightsShown, dataReady, site, dijkstraState, lens, effectiveWalkMins, ownershipMode, srcFilter, walkMps]);
+  const insightNearest = useMemo(
+    () => (insightsShown && dataReady && site && dijkstraState
+      ? nearestMinutes(site, dijkstraState.origin, dijkstraState.dj, walkMps)
+      : null),
+    [insightsShown, dataReady, site, dijkstraState, walkMps]);
   const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
@@ -1077,7 +1116,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const isFoodDomain = activeLensDesc.domain === 'food';
 
   return (
-    <div ref={workspaceRef} className="explorer-grid" data-mobile-pane={mobilePane}
+    <div ref={workspaceRef} className="explorer-grid" data-mobile-pane={mobilePane} data-insights={insightsOpen || undefined}
       style={{ '--explorer-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}>
       {/* Mobile / Tablet Portrait Layout Switcher (hidden on > 960px via CSS) */}
       <div
@@ -1091,7 +1130,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           className="mobile-pane-btn"
           aria-selected={mobilePane === 'map'}
           data-active={mobilePane === 'map'}
-          onClick={() => setMobilePane('map')}
+          onClick={() => showPane('map')}
         >
           <MapIcon size={13} />
           <span>Map</span>
@@ -1102,7 +1141,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           className="mobile-pane-btn"
           aria-selected={mobilePane === 'split'}
           data-active={mobilePane === 'split'}
-          onClick={() => setMobilePane('split')}
+          onClick={() => showPane('split')}
         >
           <Rows2 size={13} />
           <span>Split</span>
@@ -1113,10 +1152,21 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           className="mobile-pane-btn"
           aria-selected={mobilePane === 'list'}
           data-active={mobilePane === 'list'}
-          onClick={() => setMobilePane('list')}
+          onClick={() => showPane('list')}
         >
           <List size={13} />
           <span>List ({kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount : '—'})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="mobile-pane-btn"
+          aria-selected={mobilePane === 'insights'}
+          data-active={mobilePane === 'insights'}
+          onClick={() => openInsights(true)}
+        >
+          <ChartColumn size={13} />
+          <span>Insights</span>
         </button>
       </div>
 
@@ -1181,8 +1231,21 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
           {/* The answer: how many places, within what walk, from where */}
           <div className="kpi-banner">
-            <div className="kpi-hero-num">
-              {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
+            <div className="kpi-hero-row">
+              <div className="kpi-hero-num">
+                {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
+              </div>
+              <Button
+                type="button"
+                className="insights-toggle"
+                data-active={insightsShown}
+                aria-expanded={insightsShown}
+                aria-controls="explorer-insights"
+                onClick={() => openInsights(!insightsShown)}
+              >
+                <ChartColumn size={13} />
+                <span>Insights</span>
+              </Button>
             </div>
             <div className="kpi-hero-cap">
               {activeLensDesc.nounPlural} within a {effectiveWalkMins}-minute walk
@@ -1632,6 +1695,27 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           )}
         </div>
       </main>
+
+      {insightsShown && (
+        <ExplorerInsights
+          walkMins={effectiveWalkMins}
+          originLabel={originLabel}
+          lens={lens}
+          lensNoun={activeLensDesc.nounPlural}
+          collectionLabel={collectionCtx.collectionLabel}
+          peerOrigin={peerOrigin === 'boundary' ? 'boundary' : 'main point'}
+          mix={insightMix}
+          peers={insightPeers}
+          detour={insightDetour}
+          nearest={insightNearest}
+          coverageLimit={Math.min(coverageLimit, 25)}
+          loadingDomains={insightsLoading}
+          showCircle={showCircle}
+          onShowCircle={onChangeShowCircle}
+          onPickLens={onChangeLens}
+          onClose={() => openInsights(false)}
+        />
+      )}
     </div>
   );
 };

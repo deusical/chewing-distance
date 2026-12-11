@@ -450,6 +450,10 @@ export const App: React.FC = () => {
             onChangeDwellMins={(dwellMins) =>
               setUrlState((s) => ({ ...s, dwellMins }))
             }
+            insightsOpen={shown.insights}
+            onChangeInsights={(insights) => setUrlState((s) => ({ ...s, insights }))}
+            sites={sites}
+            groupMetrics={groupMetrics}
             onChangeShowCircle={(showCircle) =>
               setUrlState((s) => ({ ...s, showCircle }))
             }
