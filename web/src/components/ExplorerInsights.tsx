@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './ui/Controls';
 import type { DetourStats, MixDomain, PeerStats } from '../utils/insights';
@@ -7,6 +7,8 @@ import { NEAREST_TARGETS, peerPhrase } from '../utils/insights';
 interface Props {
   /** Closed panels stay mounted so they can slide out; they are inert. */
   open: boolean;
+  /** Bumped when the reader opens the panel, to move focus into it. */
+  focusRequest: number;
   walkMins: number;
   originLabel: string | null;
   lens: string;
@@ -16,8 +18,16 @@ interface Props {
   peerOrigin: 'boundary' | 'main point';
   mix: MixDomain[] | null;
   peers: PeerStats | null;
+  /** False when the peers' published count for this site differs from the
+   * live walk (another start, a pin, or list filters). */
+  peersMatchLive: boolean;
+  /** The walk is past this site's coverage, so there's no live mix. */
+  mixUnavailable: boolean;
+  /** How "typical" was measured, for the mix's footnote; empty when the
+   * list is filtered and the notes are off. */
+  typicalBasis: string;
   detour: DetourStats | null;
-  nearest: Map<string, number | undefined> | null;
+  nearest: Map<string, number | null | undefined> | null;
   coverageLimit: number;
   loadingDomains: boolean;
   showCircle: boolean;
@@ -60,18 +70,37 @@ function MixSkeleton() {
 }
 
 export function ExplorerInsights({
-  open, walkMins, originLabel, lens, lensNoun, collectionLabel, peerOrigin, mix, peers, detour, nearest,
+  open, focusRequest, walkMins, originLabel, lens, lensNoun, collectionLabel, peerOrigin, mix, peers, peersMatchLive, mixUnavailable, typicalBasis, detour, nearest,
   coverageLimit, loadingDomains, showCircle, onShowCircle, onPickLens, onClose,
 }: Props) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => { if (ref.current) ref.current.inert = !open; }, [open]);
+  useLayoutEffect(() => { if (ref.current) ref.current.inert = !open; }, [open]);
+  const focused = useRef(focusRequest);
+  useLayoutEffect(() => {
+    if (!open || focused.current === focusRequest) return;
+    focused.current = focusRequest;
+    const title = ref.current?.querySelector<HTMLElement>('#explorer-insights-title');
+    if (!title) return;
+    // Chrome can refuse focus for a few frames while the sheet's visibility
+    // settles. Retry briefly, unless the reader has already moved on.
+    const from = document.activeElement;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      title.focus({ preventScroll: true });
+      if (document.activeElement === title || ++tries > 12 || document.activeElement !== from) return;
+      frame = requestAnimationFrame(attempt);
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
+  }, [open, focusRequest]);
   return (
     <aside ref={ref} id="explorer-insights" className="explorer-insights" data-open={open}
       aria-labelledby="explorer-insights-title"
       onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); }}>
       <header className="insights-head">
         <div>
-          <h2 id="explorer-insights-title">Insights</h2>
+          <h2 id="explorer-insights-title" tabIndex={-1}>Insights</h2>
           <p>{walkMins}-minute walk{originLabel ? ` from ${originLabel}` : ''}</p>
         </div>
         <button type="button" className="nav-icon-btn" aria-label="Close insights" onClick={onClose}><X size={16} /></button>
@@ -79,7 +108,8 @@ export function ExplorerInsights({
 
       <section className="insights-section" aria-labelledby="insights-mix">
         <h3 id="insights-mix">Within reach</h3>
-        {!mix || loadingDomains ? <MixSkeleton /> : mix.map(d => {
+        {mixUnavailable ? <p className="insights-muted">Not available past {coverageLimit} minutes for this place.</p>
+          : !mix || loadingDomains ? <MixSkeleton /> : mix.map(d => {
           const top = Math.max(1, ...d.groups.map(g => g.count));
           return (
             <div key={d.domain} className="insights-domain">
@@ -99,13 +129,17 @@ export function ExplorerInsights({
             </div>
           );
         })}
-        <p className="insights-foot">“Typical” is the median mix for {collectionLabel}. Choose a row to show those places.</p>
+        {!mixUnavailable && <p className="insights-foot">
+          {typicalBasis ? <>“Typical” is the median {typicalBasis} for {collectionLabel}. </> : 'No “typical” notes while the list is filtered. '}
+          Choose a row to show those places.
+        </p>}
       </section>
 
       <section className="insights-section" aria-labelledby="insights-peers">
         <h3 id="insights-peers">Among {collectionLabel}</h3>
         {peers ? <>
           <p className="insights-lead">
+            {!peersMatchLive && <>From its {peerOrigin}, this place has </>}
             <strong>{fmt(peers.value)}</strong> {lensNoun} within {walkMins} min: {peerPhrase(peers, collectionLabel)}.
           </p>
           <PeerHistogram values={peers.values} value={peers.value} />
@@ -140,7 +174,7 @@ export function ExplorerInsights({
             return (
               <div key={t.path}>
                 <dt>{t.label}</dt>
-                <dd>{m === undefined ? '…' : m > coverageLimit ? `None within ${coverageLimit} min` : `${m < 1 ? '<1' : Math.round(m)} min`}</dd>
+                <dd>{m === null ? 'Not in this data' : m === undefined ? '…' : m > coverageLimit ? `None within ${coverageLimit} min` : `${m < 1 ? '<1' : Math.round(m)} min`}</dd>
               </div>
             );
           })}

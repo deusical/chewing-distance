@@ -5,6 +5,7 @@ import type {
   NormalizedGroupMetrics,
   OwnershipMode,
   ResolvedOrigin,
+  SiteGroupMetricRecord,
   SiteSummary,
   SourceFilter,
   TaxonomyDomainId,
@@ -38,11 +39,41 @@ const median = (values: number[]): number | null => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
-/** Median share of each group within its domain, across peers with enough places
- * (10-minute boundary walk, the published baseline every site has). */
+function groupCount(rec: SiteGroupMetricRecord | undefined, origin: MetricOrigin, minutes: number): number | undefined {
+  if (!rec) return undefined;
+  if (origin === 'boundary') return rec.curve_border_0_25?.[minutes] ?? (minutes === 10 ? rec.border_10m : minutes === 15 ? rec.border_15m : undefined);
+  return rec.curve_point_0_25?.[minutes] ?? (minutes === 10 ? rec.point_10m : undefined);
+}
+
+export interface TypicalShares {
+  shares: Map<string, number>;
+  /** False when peers publish no counts for this walk and the 10-minute
+   * boundary mix stands in. */
+  sameWalk: boolean;
+}
+
+/** Median share of each group within its domain, across peers with enough
+ * places, for the same walk from each peer's boundary or main point. Falls
+ * back to the 10-minute boundary mix, which every site publishes. */
 export function typicalGroupShares(
   peerIds: readonly string[],
   groups: NormalizedGroupMetrics | null | undefined,
+  origin: MetricOrigin = 'boundary',
+  minutes = 10,
+): TypicalShares {
+  const sameWalk = !!groups && peerIds.some(id => {
+    const row = groups.bySite[id];
+    return !!row && Object.values(row).some(rec => groupCount(rec, origin, minutes) !== undefined);
+  });
+  const shares = typicalSharesAt(peerIds, groups, sameWalk ? origin : 'boundary', sameWalk ? minutes : 10);
+  return { shares, sameWalk };
+}
+
+function typicalSharesAt(
+  peerIds: readonly string[],
+  groups: NormalizedGroupMetrics | null | undefined,
+  origin: MetricOrigin,
+  minutes: number,
 ): Map<string, number> {
   const typical = new Map<string, number>();
   if (!groups) return typical;
@@ -51,7 +82,7 @@ export function typicalGroupShares(
     for (const id of peerIds) {
       const row = groups.bySite[id];
       if (!row) continue;
-      const counts = domain.groups.map(g => row[g.path]?.border_10m);
+      const counts = domain.groups.map(g => groupCount(row[g.path], origin, minutes));
       if (counts.some(c => typeof c !== 'number')) continue;
       const total = (counts as number[]).reduce((a, b) => a + b, 0);
       if (total < 10) continue;
@@ -109,6 +140,8 @@ export interface PeerStats {
   median: number;
   /** Share of the other peers with a lower value, 0–1. */
   aheadOf: number;
+  /** Other peers with exactly this value. */
+  tied: number;
 }
 
 /** Where this site falls in its collection for the same count, measured from
@@ -127,22 +160,26 @@ export function peerStats(
   if (own.status !== 'known' || own.value === null) return null;
   const values: number[] = [];
   let lower = 0;
+  let tied = -1;
   for (const peer of sites) {
     if (peer.collection !== collectionId && !peer.collections?.includes(collectionId)) continue;
     const r = evaluateAccessibilityMetric(peer, query, groups);
     if (r.status !== 'known' || r.value === null) continue;
     values.push(r.value);
     if (peer.id !== site.id && r.value < own.value) lower++;
+    if (r.value === own.value) tied++;
   }
   if (values.length < 5) return null;
-  return { values, value: own.value, median: median(values)!, aheadOf: lower / (values.length - 1) };
+  return { values, value: own.value, median: median(values)!, aheadOf: lower / (values.length - 1), tied: Math.max(0, tied) };
 }
 
 /** "more than 98% of National Universities", "the most in …", "tied for the fewest in …". */
 export function peerPhrase(peers: PeerStats, collectionLabel: string): string {
   if (peers.aheadOf >= 1) return `the most in ${collectionLabel}`;
+  const others = peers.values.length - 1;
+  if (peers.tied > 0 && Math.round(peers.aheadOf * others) + peers.tied === others) return `tied for the most in ${collectionLabel}`;
   if (peers.aheadOf > 0) return `more than ${Math.min(99, Math.round(peers.aheadOf * 100))}% of ${collectionLabel}`;
-  return `tied for the fewest in ${collectionLabel}`;
+  return peers.tied > 0 ? `tied for the fewest in ${collectionLabel}` : `the fewest in ${collectionLabel}`;
 }
 
 export interface DetourStats {
@@ -181,14 +218,17 @@ export const NEAREST_TARGETS: readonly { path: string; label: string }[] = [
 ];
 
 /** Minutes to the closest place of each target group, regardless of the walk
- * limit or list filters. Undefined while the group's domain is not loaded;
+ * limit or list filters. Null when this site does not publish the domain,
+ * undefined while it is loading;
  * Infinity when nothing is reachable in the street graph. */
 export function nearestMinutes(
   site: IndexedSite,
   origin: ResolvedOrigin,
   dj: DijkstraResult,
   walkMps: number,
-): Map<string, number | undefined> {
+  /** Domains this site publishes; others read as not in the data. */
+  available: ReadonlySet<string>,
+): Map<string, number | null | undefined> {
   const best = new Map<string, number>();
   const wanted = new Set(NEAREST_TARGETS.map(t => t.path));
   for (const p of site.pois) {
@@ -198,10 +238,11 @@ export function nearestMinutes(
     const s = poiWalkSeconds(site, origin, dj, p, walkMps);
     if (s < (best.get(path) ?? Infinity)) best.set(path, s);
   }
-  const out = new Map<string, number | undefined>();
+  const out = new Map<string, number | null | undefined>();
   for (const t of NEAREST_TARGETS) {
     const domain = t.path.split('.')[0];
-    out.set(t.path, site.loadedDomains?.has(domain) ? (best.get(t.path) ?? Infinity) / 60 : undefined);
+    out.set(t.path, !available.has(domain) ? null
+      : site.loadedDomains?.has(domain) ? (best.get(t.path) ?? Infinity) / 60 : undefined);
   }
   return out;
 }

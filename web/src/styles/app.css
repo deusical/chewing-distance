@@ -2555,6 +2555,8 @@ html[data-theme='light'] .leaflet-control-attribution {
   padding: 12px 12px 10px 16px;
 }
 .insights-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.insights-head h2:focus { outline: none; }
+.insights-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .insights-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .insights-section { padding: 12px 16px 14px; border-top: 1px solid var(--border); }
 .insights-section h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 650; color: var(--text); }
@@ -2656,20 +2658,22 @@ html[data-theme='light'] .leaflet-control-attribution {
     transform: none;
     visibility: visible;
     box-shadow: var(--shadow-lg);
+    /* Visibility is left out so it switches at once: the panel can take focus
+       as it opens, even when a reduced-motion rule shortens every transition. */
     transition:
       transform var(--insights-slide) var(--insights-ease),
-      box-shadow var(--insights-slide) var(--insights-ease),
-      visibility 0s;
+      box-shadow var(--insights-slide) var(--insights-ease);
   }
   /* The map's own controls step aside with the panel. */
-  .explorer-grid .map-top-bar { transition: right var(--insights-slide) var(--insights-ease); }
-  .explorer-grid .map-legend-card,
-  .explorer-grid .leaflet-bottom.leaflet-right {
-    transition: translate var(--insights-slide) var(--insights-ease);
-  }
-  .explorer-grid[data-insights] .map-top-bar { right: calc(14px + var(--insights-inset)); }
-  .explorer-grid[data-insights] .map-legend-card,
+  .explorer-grid .map-top-bar,
+  .explorer-grid .map-legend-card { transition: right var(--insights-slide) var(--insights-ease); }
+  .explorer-grid .leaflet-bottom.leaflet-right { transition: translate var(--insights-slide) var(--insights-ease); }
+  .explorer-grid[data-insights] .map-top-bar,
+  .explorer-grid[data-insights] .map-legend-card { right: calc(14px + var(--insights-inset)); }
   .explorer-grid[data-insights] .leaflet-bottom.leaflet-right { translate: calc(-1 * var(--insights-inset)) 0; }
+  /* With a wide sidebar the map can be narrower than what moved aside: clip
+     it to the map rather than let it cross the sidebar. */
+  .explorer-grid[data-insights] > .map-stage { overflow: hidden; }
 }
 @media (min-width: 961px) and (max-width: 1279px) {
   /* Too little map is left for the hint beside the map's controls. */

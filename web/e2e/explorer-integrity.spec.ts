@@ -441,7 +441,7 @@ test('Explorer splitters follow the pointer in both directions and advanced filt
 test('Insights opens from the finding under the count, filters by a row and closes with Escape', async ({ page }) => {
   await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.poi-item').first()).toBeVisible();
-  const toggle = page.getByRole('button', { name: /Insights$/ });
+  const toggle = page.getByRole('button', { name: 'Insights', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#explorer-insights')).toBeHidden();
   await toggle.click();
@@ -449,6 +449,7 @@ test('Insights opens from the finding under the count, filters by a row and clos
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL(/insights=1/);
+  await expect(panel.getByRole('heading', { name: 'Insights' })).toBeFocused();
   await expect(panel.getByRole('heading', { name: 'Within reach' })).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'Nearest' })).toBeVisible();
 
@@ -464,14 +465,31 @@ test('Insights opens from the finding under the count, filters by a row and clos
   await expect(toggle).toBeFocused();
 });
 
-test('Insights is its own pane on phones', async ({ page }) => {
+test('Insights is its own pane on phones and follows Back and the breakpoint', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.poi-item').first()).toBeVisible();
+  const panel = page.locator('#explorer-insights');
   await page.getByRole('tab', { name: 'Insights' }).click();
-  await expect(page.locator('#explorer-insights')).toBeVisible();
+  await expect(panel).toBeVisible();
   await expect(page.locator('#explorer-sidebar')).toBeHidden();
   await page.getByRole('tab', { name: 'Split' }).click();
-  await expect(page.locator('#explorer-insights')).toBeHidden();
+  await expect(panel).toBeHidden();
   await expect(page).not.toHaveURL(/insights=1/);
+
+  await page.getByRole('tab', { name: 'Insights' }).click();
+  await expect(page).toHaveURL(/insights=1/);
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await page.goForward();
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true');
+
+  // Widening keeps it open as the desktop sheet; narrowing again restores the pane.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#explorer-sidebar')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#explorer-sidebar')).toBeHidden();
 });

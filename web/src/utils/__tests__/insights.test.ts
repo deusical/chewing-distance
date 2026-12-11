@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NormalizedGroupMetrics, SiteSummary } from '../../types/data';
-import { buildMix, peerStats, typicalGroupShares } from '../insights';
+import { buildMix, peerPhrase, peerStats, typicalGroupShares } from '../insights';
 import { getGroupByPath } from '../taxonomy';
 
 const codeOf = (path: string) => [...getGroupByPath(path)!.codes][0];
@@ -24,12 +24,19 @@ describe('insights mix', () => {
 
   it('takes the median share among peers with enough places', () => {
     const typical = typicalGroupShares(['a', 'b', 'c', 'tiny'], groups);
-    expect(typical.get('food.coffee')).toBeCloseTo(0.15);
-    expect(typical.get('food.boba')).toBeCloseTo(0.02);
+    expect(typical.sameWalk).toBe(true);
+    expect(typical.shares.get('food.coffee')).toBeCloseTo(0.15);
+    expect(typical.shares.get('food.boba')).toBeCloseTo(0.02);
+  });
+
+  it('falls back to the 10-minute boundary mix when peers publish nothing for the walk', () => {
+    const typical = typicalGroupShares(['a', 'b', 'c'], groups, 'point', 5);
+    expect(typical.sameWalk).toBe(false);
+    expect(typical.shares.get('food.coffee')).toBeCloseTo(0.15);
   });
 
   it('marks groups well above or below the typical share', () => {
-    const typical = typicalGroupShares(['a', 'b', 'c'], groups);
+    const typical = typicalGroupShares(['a', 'b', 'c'], groups).shares;
     const counts = new Map<number, number>([
       [codeOf('food.meals'), 80], [codeOf('food.coffee'), 0], [codeOf('food.boba'), 12], [codeOf('food.sweet'), 8],
     ]);
@@ -59,6 +66,16 @@ describe('insights peers', () => {
     expect(stats.values).toHaveLength(6);
     expect(stats.aheadOf).toBeCloseTo(4 / 5);
     expect(stats.median).toBe(35);
+  });
+
+  it('names a unique last place and ties exactly', () => {
+    const phrase = (values: number[], i: number) =>
+      peerPhrase(peerStats(values.map((n, j) => site(`p${j}`, n)), site(`p${i}`, values[i]), 'col', 'food', 'boundary', 10, null)!, 'Peers');
+    expect(phrase([1, 2, 3, 4, 5], 0)).toBe('the fewest in Peers');
+    expect(phrase([1, 1, 3, 4, 5], 0)).toBe('tied for the fewest in Peers');
+    expect(phrase([1, 2, 3, 4, 5], 4)).toBe('the most in Peers');
+    expect(phrase([1, 2, 3, 5, 5], 4)).toBe('tied for the most in Peers');
+    expect(phrase([1, 2, 3, 4, 5], 3)).toBe('more than 75% of Peers');
   });
 
   it('needs enough peers to compare', () => {

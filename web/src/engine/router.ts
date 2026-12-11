@@ -1152,28 +1152,7 @@ export function computePoiReachabilityCurve25(
     if (p.rest) continue;
     if (!poiMatchesLens(p, codes)) continue;
 
-    let walkS: number;
-    if (origin.interiorSet && origin.interiorSet.has(p.e)) {
-      walkS = p.sd / walkMps;
-    } else if (origin.kind !== 'border' && origin.edgeIdx === p.e) {
-      const e = site.edges[p.e];
-      const directS = Math.abs(origin.fracFromU - p.f) * e[3] + p.sd / walkMps;
-      const viaNodes =
-        Math.min(
-          dj.bestT[e[0]] + p.f * e[3],
-          dj.bestT[e[1]] + (1 - p.f) * e[3],
-        ) +
-        p.sd / walkMps;
-      walkS = Math.min(directS, viaNodes);
-    } else {
-      const e = site.edges[p.e];
-      walkS =
-        Math.min(
-          dj.bestT[e[0]] + p.f * e[3],
-          dj.bestT[e[1]] + (1 - p.f) * e[3],
-        ) +
-        p.sd / walkMps;
-    }
+    const walkS = poiWalkSeconds(site, origin, dj, p, walkMps);
 
     const minBucket = Math.max(0, Math.ceil(walkS / 60 - 1e-9));
     if (minBucket <= 25) {

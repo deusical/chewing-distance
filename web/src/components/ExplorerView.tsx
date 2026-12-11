@@ -86,6 +86,8 @@ const WALK_PRESETS = [5, 10, 15, 20, 25];
 /** Keep in step with the panel's slide in app.css. */
 const INSIGHTS_SLIDE_MS = 260;
 const INSIGHTS_PANEL_PX = 340;
+/** Matches the phone layout in app.css, where Insights is its own pane. */
+const NARROW_QUERY = '(max-width: 960px)';
 
 export interface ExplorerViewProps {
   siteId: string;
@@ -1028,7 +1030,20 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const originLabel = kind === 'custom' ? 'your map pin' : routingState?.origin.label ?? null;
 
   // Insights: a desktop side panel, or its own pane on narrow screens.
-  const insightsShown = insightsOpen || mobilePane === 'insights';
+  // Phones show Insights as a pane. Keep that pane in step with the URL and
+  // the breakpoint, so Back, a resize, or a desktop open all agree.
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_QUERY);
+    const sync = () => setNarrow(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    if (!narrow) return;
+    setMobilePane(pane => (insightsOpen ? 'insights' : pane === 'insights' ? 'split' : pane));
+  }, [narrow, insightsOpen]);
+  const insightsShown = insightsOpen || (narrow && mobilePane === 'insights');
   // Keep the panel's content while it slides out, then stop computing it.
   const [insightsLingering, setInsightsLingering] = useState(insightsShown);
   useEffect(() => {
@@ -1041,9 +1056,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     if (insightsOpen) onChangeInsights(false);
     setMobilePane(pane);
   };
+  const [insightsFocus, setInsightsFocus] = useState(0);
   const openInsights = (open: boolean) => {
     onChangeInsights(open);
-    if (window.innerWidth <= 960) setMobilePane(open ? 'insights' : 'split');
+    if (narrow) setMobilePane(open ? 'insights' : 'split');
+    if (open) setInsightsFocus(n => n + 1);
   };
   const coveredDomains = useMemo(() => siteSummary?.graph_hash
     ? TAXONOMY_DOMAINS.map(d => d.domain).filter(d => getDomainCoverage(siteSummary, d) !== 'unavailable')
@@ -1060,13 +1077,20 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   const peerIds = useMemo(() => sites
     .filter(s => s.collection === collectionCtx.collectionId || s.collections?.includes(collectionCtx.collectionId))
     .map(s => s.id), [sites, collectionCtx.collectionId]);
-  const typicalShares = useMemo(
-    () => (insightsLive ? typicalGroupShares(peerIds, groupMetrics) : new Map<string, number>()),
-    [insightsLive, peerIds, groupMetrics]);
-  const insightMix = useMemo(
-    () => (insightsLive && site && liveCodeCounts ? buildMix(liveCodeCounts, site.loadedDomains, typicalShares) : null),
-    [insightsLive, site, liveCodeCounts, typicalShares]);
   const peerOrigin = kind === 'border' ? 'boundary' : 'point';
+  const typical = useMemo(
+    () => (insightsLive ? typicalGroupShares(peerIds, groupMetrics, peerOrigin, effectiveWalkMins) : null),
+    [insightsLive, peerIds, groupMetrics, peerOrigin, effectiveWalkMins]);
+  // A filtered list has its own mix; comparing it with everyone's would mislead.
+  const listFiltered = ownershipMode !== 'all' || srcFilter !== 'all';
+  const insightMix = useMemo(
+    () => (insightsLive && site && liveCodeCounts
+      ? buildMix(liveCodeCounts, site.loadedDomains, listFiltered || !typical ? new Map() : typical.shares)
+      : null),
+    [insightsLive, site, liveCodeCounts, typical, listFiltered]);
+  const typicalBasis = listFiltered ? '' : typical?.sameWalk
+    ? `mix for the same walk from each place's ${peerOrigin === 'boundary' ? 'boundary' : 'main point'}`
+    : "10-minute mix from each place's boundary";
   const insightPeers = useMemo(
     () => (siteSummary
       ? peerStats(sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics)
@@ -1080,25 +1104,32 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     [insightsLive, dataReady, site, dijkstraState, lens, effectiveWalkMins, ownershipMode, srcFilter, walkMps]);
   const insightNearest = useMemo(
     () => (insightsLive && dataReady && site && dijkstraState
-      ? nearestMinutes(site, dijkstraState.origin, dijkstraState.dj, walkMps)
+      ? nearestMinutes(site, dijkstraState.origin, dijkstraState.dj, walkMps, new Set(coveredDomains))
       : null),
-    [insightsLive, dataReady, site, dijkstraState, walkMps]);
+    [insightsLive, dataReady, site, dijkstraState, walkMps, coveredDomains]);
+  // The ranking is of published counts. Say so whenever it isn't the count
+  // on screen: another start, a pin, list filters, or past coverage.
+  const peersMatchLive = !!insightPeers && !!kpi && !outsideCoverage && !listFiltered
+    && kind !== 'custom' && insightPeers.value === kpi.reachableCount;
   // On desktops the panel slides over the map's right side. Pan the map by half
   // its width in step, and leave room for it when fitting the walk.
   const insightsLinkRef = useRef<HTMLButtonElement>(null);
   const insightsInsetRef = useRef(0);
-  const insightsPanRef = useRef(insightsOpen);
+  const insightsInset = insightsOpen && !narrow ? INSIGHTS_PANEL_PX : 0;
+  const insightsNarrowRef = useRef(narrow);
+  const insightsFirstRef = useRef(true);
   useEffect(() => {
-    const map = mapRef.current;
-    const inset = insightsOpen && window.innerWidth > 960 ? INSIGHTS_PANEL_PX : 0;
     const previous = insightsInsetRef.current;
-    insightsInsetRef.current = inset;
-    if (insightsPanRef.current === insightsOpen) return;
-    insightsPanRef.current = insightsOpen;
-    if (!map || inset === previous) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.panBy([(inset - previous) / 2, 0], { animate: !reduce, duration: INSIGHTS_SLIDE_MS / 1000, easeLinearity: 0.5 });
-  }, [insightsOpen]);
+    const crossed = insightsNarrowRef.current !== narrow;
+    insightsInsetRef.current = insightsInset;
+    insightsNarrowRef.current = narrow;
+    // Opened from the URL: the first fit already leaves room for the panel.
+    if (insightsFirstRef.current) { insightsFirstRef.current = false; return; }
+    const map = mapRef.current;
+    if (!map || insightsInset === previous) return;
+    const reduce = crossed || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.panBy([(insightsInset - previous) / 2, 0], { animate: !reduce, duration: INSIGHTS_SLIDE_MS / 1000, easeLinearity: 0.5 });
+  }, [insightsInset, narrow]);
   const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
@@ -1278,12 +1309,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                 data-active={insightsShown || undefined}
                 aria-expanded={insightsShown}
                 aria-controls="explorer-insights"
+                aria-label="Insights"
+                aria-describedby="insights-link-finding"
                 onClick={() => openInsights(!insightsShown)}
               >
                 <ChartColumn size={14} aria-hidden="true" />
-                <span className="insights-link-finding">
-                  {insightPeers
-                    ? <>{peerPhrase(insightPeers, collectionCtx.collectionLabel).replace(/^./, c => c.toUpperCase())}</>
+                <span id="insights-link-finding" className="insights-link-finding">
+                  {peersMatchLive && insightPeers
+                    ? peerPhrase(insightPeers, collectionCtx.collectionLabel).replace(/^./, c => c.toUpperCase())
                     : 'How this walk compares'}
                 </span>
                 <span className="insights-link-action">Insights<ChevronRight size={14} aria-hidden="true" /></span>
@@ -1733,6 +1766,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       {siteSummary && (
         <ExplorerInsights
           open={insightsShown}
+          focusRequest={insightsFocus}
           walkMins={effectiveWalkMins}
           originLabel={originLabel}
           lens={lens}
@@ -1741,6 +1775,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           peerOrigin={peerOrigin === 'boundary' ? 'boundary' : 'main point'}
           mix={insightMix}
           peers={insightPeers}
+          peersMatchLive={peersMatchLive}
+          mixUnavailable={outsideCoverage}
+          typicalBasis={typicalBasis}
           detour={insightDetour}
           nearest={insightNearest}
           coverageLimit={Math.min(coverageLimit, 25)}
