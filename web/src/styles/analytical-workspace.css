@@ -60,9 +60,6 @@
 .analytics-editor .lens-picker { flex: 0 1 680px; width: auto; min-width: 0; }
 .analytics-editor .analytics-fields { flex: 0 1 auto; }
 .analytics-fields { gap: 8px 12px; }
-/* Size the number field, not its input, so the − / + stay inside the box. */
-.analytics-fields .query-number-field,
-.primary-query-fields .query-number-field { width: calc(var(--field-key-w, 0px) + 100px); }
 .analytics-clear { align-self: flex-start; margin-top: 6px; }
 .analytics-remove:hover, .analytics-clear:hover { color: var(--poi-strict); }
 .analytics-empty { margin: 4px 0 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -98,6 +95,7 @@
   .primary-query-fields .query-field { display: flex; }
   .primary-query-fields .query-input { width: 100%; }
   .primary-query-fields .query-number-field { width: 100%; }
+  .primary-query-fields .query-number-field > .query-field { flex: 1 1 auto; width: auto; }
   .rankings-query-actions { gap: 4px; }
   .rankings-query-actions .workspace-action { flex: 0 0 auto; padding-inline: 2px 8px; }
   .rankings-query-actions .rankings-export { margin-left: auto; }
@@ -107,7 +105,8 @@
   .rankings-query-actions .query-input { flex: 1; }
   .analytics-editor .lens-picker, .analytics-editor .analytics-fields { flex: 1 1 100%; }
   .analytics-fields .query-field { flex: 1 1 100px; }
-  .analytics-fields .query-number-field { flex-basis: calc(var(--field-key-w, 0px) + 110px); }
+  .analytics-fields .query-number-field { flex: 1 1 auto; }
+  .analytics-fields .query-number-field > .query-field { flex: 1 1 auto; }
   .analytics-fields .query-input { width: 100%; }
   .analytics-item-row { gap: 4px; }
   .analytics-editor { padding: 8px; }

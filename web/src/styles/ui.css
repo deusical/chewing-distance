@@ -364,9 +364,13 @@ input.select-input:focus,
   white-space: nowrap;
 }
 .query-field > .select-input { padding-left: calc(16px + var(--field-key-w, 0px)); }
-.query-number-field > .select-input { width: 100%; font-variant-numeric: tabular-nums; padding-right: 52px; -moz-appearance: textfield; appearance: textfield; }
-.query-number-field > .select-input::-webkit-inner-spin-button,
-.query-number-field > .select-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* The − / + are the wrapper's, drawn over the box's right end; the box sets the
+   width so its label's own width (--field-key-w) is counted. */
+.query-number-field { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.query-number-field > .query-field { width: calc(var(--field-key-w, 0px) + 130px); }
+.query-number-field .select-input { width: 100%; font-variant-numeric: tabular-nums; padding-right: 52px; -moz-appearance: textfield; appearance: textfield; }
+.query-number-field .select-input::-webkit-inner-spin-button,
+.query-number-field .select-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 /* App-drawn − / + inside the box, in place of the platform's spinner. */
 .query-steppers {
   position: absolute;
@@ -392,6 +396,12 @@ input.select-input:focus,
 }
 .query-steppers button:hover:not(:disabled) { background: var(--surface-1); color: var(--text); }
 .query-steppers button:disabled { opacity: .35; cursor: default; }
+@media (pointer: coarse) {
+  .query-steppers { right: 2px; gap: 2px; }
+  .query-steppers button { width: 30px; height: 30px; }
+  .query-number-field .select-input { padding-right: 72px; }
+  .query-number-field > .query-field { width: calc(var(--field-key-w, 0px) + 150px); }
+}
 .query-field:has(> :disabled, > [data-disabled]) .query-field-key { opacity: .5; }
 .query-field .query-input {
   width: auto;

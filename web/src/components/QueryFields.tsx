@@ -47,38 +47,61 @@ export function NumericField({ label, value, min, max, step, onChange }: {
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const snap = (n: number) => Number(Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step)).toFixed(6));
-  const commit = (text: string | null = draft) => {
-    window.clearTimeout(timer.current);
-    setDraft(null);
+  // The timer fires after later renders, so it reads the latest props and draft,
+  // not the ones from when it was scheduled.
+  const latest = useRef({ value, min, max, step, onChange, draft });
+  latest.current = { value, min, max, step, onChange, draft: latest.current.draft };
+  const snap = (n: number) => {
+    const { min: lo, max: hi, step: by } = latest.current;
+    return Number(Math.min(hi, Math.max(lo, lo + Math.round((n - lo) / by) * by)).toFixed(6));
+  };
+  const apply = (text: string | null) => {
     if (text === null || text.trim() === '') return;
     const n = Number(text);
     if (!Number.isFinite(n)) return;
     const next = snap(n);
-    if (next !== value) onChange(next);
+    if (next !== latest.current.value) latest.current.onChange(next);
+  };
+  const setPending = (text: string | null) => { latest.current.draft = text; setDraft(text); };
+  const commit = () => {
+    window.clearTimeout(timer.current);
+    const text = latest.current.draft;
+    setPending(null);
+    apply(text);
   };
   const schedule = (text: string) => {
-    setDraft(text);
+    setPending(text);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => commit(text), 1000);
+    timer.current = window.setTimeout(commit, 1000);
   };
-  const current = draft !== null && Number.isFinite(Number(draft)) && draft.trim() !== '' ? Number(draft) : value;
-  const stepBy = (direction: 1 | -1) => schedule(String(snap(current + direction * step)));
-  return <Field label={label} className="query-number-field">
-    <Input className="query-input" type="number" aria-label={label} min={min} max={max} step={step} title={`${min}–${max.toLocaleString()}`}
-      value={draft ?? value} onBlur={() => commit()}
-      onChange={e => schedule(e.target.value)}
-      onKeyDown={e => {
-        if (e.key === 'Enter') { e.preventDefault(); commit(); }
-        if (e.key === 'Escape') { window.clearTimeout(timer.current); setDraft(null); }
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); stepBy(e.key === 'ArrowUp' ? 1 : -1); }
-      }} />
+  // Leaving the view mid-edit still applies what was typed.
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    apply(latest.current.draft);
+  }, []);
+  const stepBy = (direction: 1 | -1) => {
+    const pending = latest.current.draft;
+    const base = pending !== null && pending.trim() !== '' && Number.isFinite(Number(pending)) ? Number(pending) : latest.current.value;
+    schedule(String(snap(base + direction * step)));
+  };
+  const current = draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft)) ? Number(draft) : value;
+  // The − / + sit beside the label, not in it, so they stay out of the input's name.
+  return <span className="query-number-field">
+    <Field label={label}>
+      <Input className="query-input" type="number" aria-label={label} min={min} max={max} step={step} title={`${min}–${max.toLocaleString()}`}
+        value={draft ?? value} onBlur={commit}
+        onChange={e => schedule(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          if (e.key === 'Escape') { window.clearTimeout(timer.current); setPending(null); }
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); stepBy(e.key === 'ArrowUp' ? 1 : -1); }
+        }} />
+    </Field>
     <span className="query-steppers">
       <button type="button" tabIndex={-1} aria-label={`Decrease ${label}`} disabled={current <= min}
         onMouseDown={e => e.preventDefault()} onClick={() => stepBy(-1)}><Minus size={12} aria-hidden="true" /></button>
       <button type="button" tabIndex={-1} aria-label={`Increase ${label}`} disabled={current >= max}
         onMouseDown={e => e.preventDefault()} onClick={() => stepBy(1)}><Plus size={12} aria-hidden="true" /></button>
     </span>
-  </Field>;
+  </span>;
 }
