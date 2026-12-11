@@ -2493,11 +2493,49 @@ html[data-theme='light'] .leaflet-control-attribution {
 }
 
 /* ==========================================================================
-   Explorer Insights: a third column on wide screens, a sheet over the map on
-   narrow desktops, and its own pane on phones. Opened from beside the count.
+   Explorer Insights: a sheet that slides over the map's right side on
+   desktops, and its own pane on phones. Opened from the finding under the
+   count, which says what the panel is about.
    ========================================================================== */
-.kpi-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.insights-toggle { flex-shrink: 0; }
+.insights-link {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  margin: 8px -8px 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.insights-link > svg { flex-shrink: 0; color: var(--accent-text); }
+.insights-link-finding { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insights-link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.insights-link-action > svg { transition: transform var(--insights-slide) var(--insights-ease); }
+.insights-link:hover { background: var(--surface-2); color: var(--text); }
+.insights-link[data-active] { background: var(--accent-soft); color: var(--text); }
+.insights-link[data-active] .insights-link-action > svg { transform: rotate(180deg); }
+.insights-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.explorer-grid {
+  --insights-slide: 260ms;
+  --insights-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --insights-inset: 0px;
+  position: relative;
+}
 
 .explorer-insights {
   display: flex;
@@ -2597,23 +2635,60 @@ html[data-theme='light'] .leaflet-control-attribution {
 .insights-nearest dt { color: var(--text-secondary); }
 .insights-nearest dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
 
-@media (min-width: 1200px) {
-  .explorer-grid[data-insights] {
-    grid-template-columns: var(--explorer-sidebar-width, 425px) minmax(0, 1fr) 340px;
-  }
-  .explorer-grid[data-insights] > .explorer-insights { grid-column: 3; grid-row: 1; }
-}
-@media (min-width: 961px) and (max-width: 1199px) {
+@media (min-width: 961px) {
+  .explorer-grid[data-insights] { --insights-inset: 340px; }
   .explorer-grid > .explorer-insights {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(340px, 50%);
+    width: 340px;
     z-index: 1100;
-    box-shadow: var(--shadow-lg);
+    transform: translateX(100%);
+    visibility: hidden;
+    box-shadow: none;
+    transition:
+      transform var(--insights-slide) var(--insights-ease),
+      box-shadow var(--insights-slide) var(--insights-ease),
+      visibility 0s linear var(--insights-slide);
   }
+  .explorer-grid > .explorer-insights[data-open='true'] {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-lg);
+    transition:
+      transform var(--insights-slide) var(--insights-ease),
+      box-shadow var(--insights-slide) var(--insights-ease),
+      visibility 0s;
+  }
+  /* The map's own controls step aside with the panel. */
+  .explorer-grid .map-top-bar { transition: right var(--insights-slide) var(--insights-ease); }
+  .explorer-grid .map-legend-card,
+  .explorer-grid .leaflet-bottom.leaflet-right {
+    transition: translate var(--insights-slide) var(--insights-ease);
+  }
+  .explorer-grid[data-insights] .map-top-bar { right: calc(14px + var(--insights-inset)); }
+  .explorer-grid[data-insights] .map-legend-card,
+  .explorer-grid[data-insights] .leaflet-bottom.leaflet-right { translate: calc(-1 * var(--insights-inset)) 0; }
 }
+@media (min-width: 961px) and (max-width: 1279px) {
+  /* Too little map is left for the hint beside the map's controls. */
+  .explorer-grid[data-insights] .map-hint-pill { display: none; }
+}
+@media (min-width: 961px) and (prefers-reduced-motion: reduce) {
+  .explorer-grid { --insights-slide: 0ms; }
+}
+
+.insights-skeleton { display: grid; gap: 10px; padding: 4px 6px; }
+.insights-skeleton > span {
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  animation: insights-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes insights-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .insights-skeleton > span { animation: none; } }
+
 @media (max-width: 960px) {
   .explorer-grid:not([data-mobile-pane='insights']) > .explorer-insights { display: none; }
   .explorer-grid[data-mobile-pane='insights'] {

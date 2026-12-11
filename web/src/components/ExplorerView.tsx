@@ -30,6 +30,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   X,
+  ChevronRight,
 } from 'lucide-react';
 import {
   buildRouteToPoi,
@@ -63,7 +64,7 @@ import { LensPicker } from './LensPicker';
 import { ExplorerDestinationRow } from './ExplorerDestinationRow';
 import { ExplorerInsights } from './ExplorerInsights';
 import { getDomainCoverage } from '../utils/domainCoverage';
-import { buildMix, detourStats, nearestMinutes, peerStats, typicalGroupShares } from '../utils/insights';
+import { buildMix, detourStats, nearestMinutes, peerPhrase, peerStats, typicalGroupShares } from '../utils/insights';
 import type {
   BasemapMode,
   CollectionId,
@@ -82,6 +83,9 @@ import type {
 } from '../types/data';
 
 const WALK_PRESETS = [5, 10, 15, 20, 25];
+/** Keep in step with the panel's slide in app.css. */
+const INSIGHTS_SLIDE_MS = 260;
+const INSIGHTS_PANEL_PX = 340;
 
 export interface ExplorerViewProps {
   siteId: string;
@@ -743,7 +747,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           map.fitBounds(bounds, {
             animate: false,
             paddingTopLeft: compact ? [12, 44] : [28, 44],
-            paddingBottomRight: compact ? [12, 20] : [28, 36],
+            paddingBottomRight: compact ? [12 + insightsInsetRef.current, 20] : [28 + insightsInsetRef.current, 36],
             maxZoom: 18,
           });
         } else {
@@ -1025,6 +1029,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
   // Insights: a desktop side panel, or its own pane on narrow screens.
   const insightsShown = insightsOpen || mobilePane === 'insights';
+  // Keep the panel's content while it slides out, then stop computing it.
+  const [insightsLingering, setInsightsLingering] = useState(insightsShown);
+  useEffect(() => {
+    if (insightsShown) { setInsightsLingering(true); return; }
+    const timer = window.setTimeout(() => setInsightsLingering(false), INSIGHTS_SLIDE_MS + 60);
+    return () => window.clearTimeout(timer);
+  }, [insightsShown]);
+  const insightsLive = insightsShown || insightsLingering;
   const showPane = (pane: 'split' | 'map' | 'list') => {
     if (insightsOpen) onChangeInsights(false);
     setMobilePane(pane);
@@ -1049,28 +1061,44 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     .filter(s => s.collection === collectionCtx.collectionId || s.collections?.includes(collectionCtx.collectionId))
     .map(s => s.id), [sites, collectionCtx.collectionId]);
   const typicalShares = useMemo(
-    () => (insightsShown ? typicalGroupShares(peerIds, groupMetrics) : new Map<string, number>()),
-    [insightsShown, peerIds, groupMetrics]);
+    () => (insightsLive ? typicalGroupShares(peerIds, groupMetrics) : new Map<string, number>()),
+    [insightsLive, peerIds, groupMetrics]);
   const insightMix = useMemo(
-    () => (insightsShown && site && liveCodeCounts ? buildMix(liveCodeCounts, site.loadedDomains, typicalShares) : null),
-    [insightsShown, site, liveCodeCounts, typicalShares]);
+    () => (insightsLive && site && liveCodeCounts ? buildMix(liveCodeCounts, site.loadedDomains, typicalShares) : null),
+    [insightsLive, site, liveCodeCounts, typicalShares]);
   const peerOrigin = kind === 'border' ? 'boundary' : 'point';
   const insightPeers = useMemo(
-    () => (insightsShown && siteSummary
+    () => (siteSummary
       ? peerStats(sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics)
       : null),
-    [insightsShown, sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics]);
+    [sites, siteSummary, collectionCtx.collectionId, lens, peerOrigin, effectiveWalkMins, groupMetrics]);
   const insightDetour = useMemo(
-    () => (insightsShown && dataReady && site && dijkstraState
+    () => (insightsLive && dataReady && site && dijkstraState
       ? detourStats(site, dijkstraState.origin, dijkstraState.dj,
         { lens, walkMins: effectiveWalkMins, ownershipMode, srcFilter, walkMps })
       : null),
-    [insightsShown, dataReady, site, dijkstraState, lens, effectiveWalkMins, ownershipMode, srcFilter, walkMps]);
+    [insightsLive, dataReady, site, dijkstraState, lens, effectiveWalkMins, ownershipMode, srcFilter, walkMps]);
   const insightNearest = useMemo(
-    () => (insightsShown && dataReady && site && dijkstraState
+    () => (insightsLive && dataReady && site && dijkstraState
       ? nearestMinutes(site, dijkstraState.origin, dijkstraState.dj, walkMps)
       : null),
-    [insightsShown, dataReady, site, dijkstraState, walkMps]);
+    [insightsLive, dataReady, site, dijkstraState, walkMps]);
+  // On desktops the panel slides over the map's right side. Pan the map by half
+  // its width in step, and leave room for it when fitting the walk.
+  const insightsLinkRef = useRef<HTMLButtonElement>(null);
+  const insightsInsetRef = useRef(0);
+  const insightsPanRef = useRef(insightsOpen);
+  useEffect(() => {
+    const map = mapRef.current;
+    const inset = insightsOpen && window.innerWidth > 960 ? INSIGHTS_PANEL_PX : 0;
+    const previous = insightsInsetRef.current;
+    insightsInsetRef.current = inset;
+    if (insightsPanRef.current === insightsOpen) return;
+    insightsPanRef.current = insightsOpen;
+    if (!map || inset === previous) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.panBy([(inset - previous) / 2, 0], { animate: !reduce, duration: INSIGHTS_SLIDE_MS / 1000, easeLinearity: 0.5 });
+  }, [insightsOpen]);
   const filterSummary = `${originKind} \u00b7 ${effectiveWalkMins} min${lunchMode ? ' (lunch)' : ''}${
     secondaryActiveCount > 0 ? ` · +${secondaryActiveCount}` : ''
   }`;
@@ -1231,21 +1259,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
           {/* The answer: how many places, within what walk, from where */}
           <div className="kpi-banner">
-            <div className="kpi-hero-row">
-              <div className="kpi-hero-num">
-                {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
-              </div>
-              <Button
-                type="button"
-                className="insights-toggle"
-                data-active={insightsShown}
-                aria-expanded={insightsShown}
-                aria-controls="explorer-insights"
-                onClick={() => openInsights(!insightsShown)}
-              >
-                <ChartColumn size={13} />
-                <span>Insights</span>
-              </Button>
+            <div className="kpi-hero-num">
+              {kpi ? (outsideCoverage ? '≥' : '') + kpi.reachableCount.toLocaleString() : '—'}
             </div>
             <div className="kpi-hero-cap">
               {activeLensDesc.nounPlural} within a {effectiveWalkMins}-minute walk
@@ -1255,6 +1270,25 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             {outsideCoverage && kpi && <div className="hint-text" role="status">
               Coverage may be incomplete beyond {coverageLimit} min; results reflect available data only.
             </div>}
+            {siteSummary && (
+              <button
+                ref={insightsLinkRef}
+                type="button"
+                className="insights-link"
+                data-active={insightsShown || undefined}
+                aria-expanded={insightsShown}
+                aria-controls="explorer-insights"
+                onClick={() => openInsights(!insightsShown)}
+              >
+                <ChartColumn size={14} aria-hidden="true" />
+                <span className="insights-link-finding">
+                  {insightPeers
+                    ? <>{peerPhrase(insightPeers, collectionCtx.collectionLabel).replace(/^./, c => c.toUpperCase())}</>
+                    : 'How this walk compares'}
+                </span>
+                <span className="insights-link-action">Insights<ChevronRight size={14} aria-hidden="true" /></span>
+              </button>
+            )}
           </div>
 
           {/* Switch 2: shared multi-select lens (domains, groups, leaf types) with live counts */}
@@ -1696,8 +1730,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </div>
       </main>
 
-      {insightsShown && (
+      {siteSummary && (
         <ExplorerInsights
+          open={insightsShown}
           walkMins={effectiveWalkMins}
           originLabel={originLabel}
           lens={lens}
@@ -1713,7 +1748,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           showCircle={showCircle}
           onShowCircle={onChangeShowCircle}
           onPickLens={onChangeLens}
-          onClose={() => openInsights(false)}
+          onClose={() => {
+            openInsights(false);
+            requestAnimationFrame(() => insightsLinkRef.current?.focus({ preventScroll: true }));
+          }}
         />
       )}
     </div>

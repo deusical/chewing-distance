@@ -1,9 +1,12 @@
-import { Loader2, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 import { Button } from './ui/Controls';
 import type { DetourStats, MixDomain, PeerStats } from '../utils/insights';
-import { NEAREST_TARGETS } from '../utils/insights';
+import { NEAREST_TARGETS, peerPhrase } from '../utils/insights';
 
 interface Props {
+  /** Closed panels stay mounted so they can slide out; they are inert. */
+  open: boolean;
   walkMins: number;
   originLabel: string | null;
   lens: string;
@@ -46,12 +49,25 @@ function PeerHistogram({ values, value }: { values: number[]; value: number }) {
   );
 }
 
+/** Placeholder rows while the other categories load, so the list doesn't
+ * grow in front of the reader. */
+function MixSkeleton() {
+  return (
+    <div className="insights-skeleton" aria-busy="true" aria-label="Counting places">
+      {[72, 48, 56, 40, 64, 52, 44, 60].map((w, i) => <span key={i} style={{ width: `${w}%` }} />)}
+    </div>
+  );
+}
+
 export function ExplorerInsights({
-  walkMins, originLabel, lens, lensNoun, collectionLabel, peerOrigin, mix, peers, detour, nearest,
+  open, walkMins, originLabel, lens, lensNoun, collectionLabel, peerOrigin, mix, peers, detour, nearest,
   coverageLimit, loadingDomains, showCircle, onShowCircle, onPickLens, onClose,
 }: Props) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (ref.current) ref.current.inert = !open; }, [open]);
   return (
-    <aside id="explorer-insights" className="explorer-insights" aria-labelledby="explorer-insights-title"
+    <aside ref={ref} id="explorer-insights" className="explorer-insights" data-open={open}
+      aria-labelledby="explorer-insights-title"
       onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); }}>
       <header className="insights-head">
         <div>
@@ -63,7 +79,7 @@ export function ExplorerInsights({
 
       <section className="insights-section" aria-labelledby="insights-mix">
         <h3 id="insights-mix">Within reach</h3>
-        {!mix ? <p className="insights-muted">Counting places…</p> : mix.map(d => {
+        {!mix || loadingDomains ? <MixSkeleton /> : mix.map(d => {
           const top = Math.max(1, ...d.groups.map(g => g.count));
           return (
             <div key={d.domain} className="insights-domain">
@@ -83,7 +99,6 @@ export function ExplorerInsights({
             </div>
           );
         })}
-        {loadingDomains && <p className="insights-muted"><Loader2 size={12} className="spin" /> Loading the other categories…</p>}
         <p className="insights-foot">“Typical” is the median mix for {collectionLabel}. Choose a row to show those places.</p>
       </section>
 
@@ -91,9 +106,7 @@ export function ExplorerInsights({
         <h3 id="insights-peers">Among {collectionLabel}</h3>
         {peers ? <>
           <p className="insights-lead">
-            <strong>{fmt(peers.value)}</strong> {lensNoun} within {walkMins} min — {peers.aheadOf >= 1 ? <>the most in {collectionLabel}</>
-              : peers.aheadOf > 0 ? <>more than {Math.min(99, Math.round(peers.aheadOf * 100))}% of {collectionLabel}</>
-              : <>tied for the fewest in {collectionLabel}</>}.
+            <strong>{fmt(peers.value)}</strong> {lensNoun} within {walkMins} min: {peerPhrase(peers, collectionLabel)}.
           </p>
           <PeerHistogram values={peers.values} value={peers.value} />
           <div className="insights-axis">

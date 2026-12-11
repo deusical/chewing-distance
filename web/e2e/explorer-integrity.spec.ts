@@ -438,11 +438,12 @@ test('Explorer splitters follow the pointer in both directions and advanced filt
   }
 });
 
-test('Insights opens beside the count, filters by a row and closes with Escape', async ({ page }) => {
+test('Insights opens from the finding under the count, filters by a row and closes with Escape', async ({ page }) => {
   await page.goto('/?view=map&site=fixture_north&origin=point:main&mins=10', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.poi-item').first()).toBeVisible();
-  const toggle = page.getByRole('button', { name: 'Insights', exact: true });
+  const toggle = page.getByRole('button', { name: /Insights$/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#explorer-insights')).toBeHidden();
   await toggle.click();
   const panel = page.locator('#explorer-insights');
   await expect(panel).toBeVisible();
@@ -458,8 +459,9 @@ test('Insights opens beside the count, filters by a row and closes with Escape',
 
   await coffee.focus();
   await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
+  await expect(panel).toBeHidden();
   await expect(page).not.toHaveURL(/insights=1/);
+  await expect(toggle).toBeFocused();
 });
 
 test('Insights is its own pane on phones', async ({ page }) => {

@@ -138,6 +138,13 @@ export function peerStats(
   return { values, value: own.value, median: median(values)!, aheadOf: lower / (values.length - 1) };
 }
 
+/** "more than 98% of National Universities", "the most in …", "tied for the fewest in …". */
+export function peerPhrase(peers: PeerStats, collectionLabel: string): string {
+  if (peers.aheadOf >= 1) return `the most in ${collectionLabel}`;
+  if (peers.aheadOf > 0) return `more than ${Math.min(99, Math.round(peers.aheadOf * 100))}% of ${collectionLabel}`;
+  return `tied for the fewest in ${collectionLabel}`;
+}
+
 export interface DetourStats {
   /** Places within the walking distance as the crow flies. */
   near: number;
